@@ -247,13 +247,14 @@ export class APIKeyService {
 /**
  * CrossOrgTrustService manages RFC 8693 token-exchange trust relationships.
  *
- * Once established, users authenticated in org A can obtain tokens valid in
- * org B without re-authenticating.
+ * Configures directional limits only. Cross-client delegation also needs
+ * a bilateral binding, explicit user consent and the authenticated runtime.
  *
  * @example
  * ```ts
  * const trust = await client.crossOrgTrust.create(orgID, {
- *   trusted_org_slug: "partner-corp",
+ *   target_org_slug: "partner-corp",
+ *   allowed_client_ids: ["target-owned-client-id"],
  *   allowed_scopes: ["openid", "profile"],
  * });
  * ```
