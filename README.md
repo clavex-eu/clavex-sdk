@@ -55,3 +55,7 @@ pytest               # runs tests
 ## License
 
 Apache License 2.0 — see [LICENSE](LICENSE).
+
+## Delegation integration candidate
+
+See the [versioned trust/delegation contract and migration notes](packages/sdk/DELEGATION.md). This local branch requires the matching A2d.2i server. It is not a published release or a cloud authentication adapter.
