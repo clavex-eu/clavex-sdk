@@ -284,12 +284,9 @@ export interface CreateAPIKeyResult {
 // ── Cross-org trust ───────────────────────────────────────────────────────────
 
 export interface CrossOrgTrust {
-  id: string;
-  org_id: string;
-  trusted_org_slug: string;
-  trusted_org_id: string;
-  allowed_scopes?: string[];
-  created_at: string;
+ id: string; source_org_id: string; target_org_id: string; target_org_slug?: string;
+ allowed_scopes: string[] | null; allowed_client_ids: string[] | null;
+ max_token_ttl?: number; require_mfa: boolean; is_active: boolean; revision: number; created_at: string;
 }
 
 // ── Usage ─────────────────────────────────────────────────────────────────────
@@ -425,8 +422,11 @@ export interface CreateAPIKeyParams {
 }
 
 export interface CreateCrossOrgTrustParams {
-  trusted_org_slug: string;
-  allowed_scopes?: string[];
+ is_active?: boolean;
+ target_org_slug: string;
+ /** @deprecated Rejected: select source URL and target_org_slug explicitly. */
+ trusted_org_slug?: string;
+ allowed_scopes?: string[]; allowed_client_ids: string[]; max_token_ttl?: number; require_mfa?: boolean;
 }
 
 export interface LoginParams {
@@ -1256,4 +1256,13 @@ export interface VerifyElevateParams {
   method: string;
   code?: string;
   credential?: unknown;
+}
+
+export interface UpdateCrossOrgTrustParams { allowed_scopes: string[] | null; allowed_client_ids: string[]; max_token_ttl: number | null; require_mfa: boolean; is_active: boolean; }
+
+
+export interface LoginParams {
+  org_slug?: string;
+  email: string;
+  password: string;
 }

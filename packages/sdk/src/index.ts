@@ -1,3 +1,6 @@
+import { DelegationService } from "./delegation.js";
+export * from "./delegation.js";
+export * from "./delegation-runtime.js";
 /**
  * @clavex/sdk — Official TypeScript SDK for the Clavex Identity Platform
  *
@@ -123,6 +126,7 @@ export class ClavexClient {
   readonly ssf: SSFService;
   readonly authzen: AuthZenService;
   readonly apiKeys: APIKeyService;
+  readonly delegation: DelegationService;
   readonly crossOrgTrust: CrossOrgTrustService;
   readonly usage: UsageService;
   readonly ciba: CIBAService;
@@ -191,6 +195,7 @@ export class ClavexClient {
     this.ssf             = new SSFService(this.http);
     this.authzen         = new AuthZenService(this.http);
     this.apiKeys         = new APIKeyService(this.http);
+    this.delegation = new DelegationService(this.http);
     this.crossOrgTrust   = new CrossOrgTrustService(this.http);
     this.usage           = new UsageService(this.http);
     this.ciba            = new CIBAService(this.http);

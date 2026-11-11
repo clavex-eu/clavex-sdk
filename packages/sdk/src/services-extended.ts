@@ -16,6 +16,7 @@ import {
   CreateAPIKeyResult,
   CrossOrgTrust,
   CreateCrossOrgTrustParams,
+  UpdateCrossOrgTrustParams,
   OrgUsage,
   CIBADeviceToken,
   RegisterPushTokenParams,
@@ -261,9 +262,15 @@ export class CrossOrgTrustService {
   constructor(private readonly c: HttpClient) {}
 
   create(orgID: string, p: CreateCrossOrgTrustParams): Promise<CrossOrgTrust> {
+    if (!p.target_org_slug || p.trusted_org_slug) throw new Error("set target_org_slug explicitly; trusted_org_slug is ambiguous");
     return this.c.post(this.c.orgPath(orgID, "/cross-org-trusts"), p);
   }
 
+  get(sourceOrg: string,id: string): Promise<CrossOrgTrust> { return this.c.get(this.c.orgPath(sourceOrg,`/cross-org-trusts/${encodeURIComponent(id)}`)); }
+  update(sourceOrg: string,id: string,revision: number,p: UpdateCrossOrgTrustParams): Promise<CrossOrgTrust> {
+    if(!Number.isSafeInteger(revision) || revision<1) throw new Error("positive trust revision required");
+    return this.c.request("PUT",this.c.orgPath(sourceOrg,`/cross-org-trusts/${encodeURIComponent(id)}`),p,true,{"If-Match":`"${revision}"`});
+  }
   /** List outbound trusts (orgs that this org trusts). */
   list(orgID: string): Promise<CrossOrgTrust[]> {
     return this.c.get(this.c.orgPath(orgID, "/cross-org-trusts"));

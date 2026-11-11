@@ -93,6 +93,7 @@ export class HttpClient {
     path: string,
     body?: unknown,
     auth = true,
+    extraHeaders: Record<string,string> = {},
   ): Promise<T> {
     if (auth) await this.ensureToken();
 
@@ -100,6 +101,7 @@ export class HttpClient {
     const headers: Record<string, string> = {
       "Content-Type": "application/json",
       Accept: "application/json",
+      ...extraHeaders,
     };
     if (auth && this.token) {
       headers["Authorization"] = `Bearer ${this.token}`;

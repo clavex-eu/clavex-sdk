@@ -392,16 +392,16 @@ describe("APIKeyService", () => {
 describe("CrossOrgTrustService", () => {
   const trust = {
     id: TRUST_ID,
-    org_id: ORG,
-    trusted_org_slug: "partner",
-    trusted_org_id: "partner-uuid",
+    source_org_id: ORG,
+    target_org_slug: "partner",
+    target_org_id: "partner-uuid",
     allowed_scopes: ["openid"],
   };
 
   it("create() returns trust with id", async () => {
     const f = mockFetch(200, trust);
     const svc = new CrossOrgTrustService(httpClient(f));
-    const t = await svc.create(ORG, { trusted_org_slug: "partner" });
+    const t = await svc.create(ORG, { target_org_slug: "partner", allowed_client_ids: ["target-client"] });
     expect(t.id).toBe(TRUST_ID);
   });
 
