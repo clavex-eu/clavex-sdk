@@ -1,3 +1,11 @@
+export class AuthMigrationError extends Error {
+ readonly code="password_login_removed";
+ constructor(){super("password_login_removed: admin login creates an HttpOnly browser session; use apiKey with a tenant-scoped management API key or token with an independently authorized management JWT; user delegation requires Authorization Code + PKCE");this.name="AuthMigrationError";}
+}
+export class AuthConfigurationError extends Error {
+ readonly code="auth_configuration_error";
+ constructor(){super("auth_configuration_error: configure exactly one management token or Node-side apiKey and a canonical HTTP(S) base URL");this.name="AuthConfigurationError";}
+}
 import { LoginParams, LoginResponse } from "./types.js";
 
 export class ClavexError extends Error {
@@ -17,11 +25,13 @@ export class ClavexError extends Error {
 }
 
 export interface ClientOptions {
-  /** Pre-acquired JWT (supersedes email/password). */
+  /** Independently authorized management JWT. Mutually exclusive with apiKey. */
   token?: string;
-  /** Admin e-mail for password-based authentication. */
+  /** Node/server-side management API key; never put it into a browser bundle. */
+  apiKey?: string;
+  /** @deprecated Rejected locally with AuthMigrationError. */
   email?: string;
-  /** Admin password. */
+  /** @deprecated Never transmitted by this SDK. */
   password?: string;
   /** Organisation slug (leave empty for superadmin login). */
   orgSlug?: string;
@@ -38,53 +48,27 @@ export class HttpClient {
   private readonly baseURL: string;
   private readonly fetchImpl: typeof fetch;
 
-  // Credential fields for auto-login.
-  private readonly email: string | undefined;
-  private readonly password: string | undefined;
-  private readonly orgSlug: string | undefined;
-  private loginPromise: Promise<void> | null = null;
+  private apiKey: string | undefined;
 
   constructor(baseURL: string, opts: ClientOptions = {}) {
+    if (opts.email !== undefined || opts.password !== undefined) throw new AuthMigrationError();
+    let u:URL;try{u=new URL(baseURL);}catch{throw new AuthConfigurationError();}
+    if (!["https:","http:"].includes(u.protocol)||u.username||u.password||u.search||u.hash||(opts.token&&opts.apiKey)) throw new AuthConfigurationError();
+    if(opts.apiKey && typeof window!=="undefined") throw new AuthConfigurationError();
     this.baseURL = baseURL.replace(/\/+$/, "");
-    this.fetchImpl = opts.fetch ?? globalThis.fetch;
+    this.fetchImpl = (opts.fetch ?? globalThis.fetch).bind(globalThis);
     this.token = opts.token;
-    this.email = opts.email;
-    this.password = opts.password;
-    this.orgSlug = opts.orgSlug;
+    this.apiKey = opts.apiKey;
   }
 
   /** Override the bearer token (e.g. after external rotation). */
   setToken(token: string): void {
     this.token = token;
+    this.apiKey = undefined;
   }
 
-  /** Authenticate with email+password and store the resulting JWT. */
-  async login(p: LoginParams): Promise<LoginResponse> {
-    const resp = await this.request<LoginResponse>("POST", "/api/v1/auth/login", p, false);
-    this.token = resp.token;
-    return resp;
-  }
-
-  // ── Auth helpers ────────────────────────────────────────────────────────────
-
-  private async ensureToken(): Promise<void> {
-    if (this.token) return;
-    if (!this.email || !this.password) return;
-    // Deduplicate concurrent inflight login calls.
-    if (!this.loginPromise) {
-      this.loginPromise = this.login({
-        org_slug: this.orgSlug,
-        email: this.email,
-        password: this.password,
-      }).then(() => {
-        this.loginPromise = null;
-      }).catch((e) => {
-        this.loginPromise = null;
-        throw e;
-      });
-    }
-    await this.loginPromise;
-  }
+  /** @deprecated Cookie-only admin login cannot return a JSON OAuth/admin token. */
+  async login(_p: LoginParams): Promise<LoginResponse> { throw new AuthMigrationError(); }
 
   // ── Core request ────────────────────────────────────────────────────────────
 
@@ -95,7 +79,8 @@ export class HttpClient {
     auth = true,
     extraHeaders: Record<string,string> = {},
   ): Promise<T> {
-    if (auth) await this.ensureToken();
+    if(path==="/api/v1/auth/login")throw new AuthMigrationError();
+    if(auth&&!this.token&&!this.apiKey)throw new AuthConfigurationError();
 
     const url = this.baseURL + path;
     const headers: Record<string, string> = {
@@ -103,15 +88,20 @@ export class HttpClient {
       Accept: "application/json",
       ...extraHeaders,
     };
-    if (auth && this.token) {
+    if(auth&&this.apiKey)headers["X-API-Key"]=this.apiKey;
+    else if (auth && this.token) {
       headers["Authorization"] = `Bearer ${this.token}`;
     }
 
-    const res = await this.fetchImpl(url, {
+    let res: Response;
+    try { res = await this.fetchImpl(url, {
       method,
       headers,
+      redirect: "manual",
+      credentials: "omit",
+      cache: "no-store",
       body: body !== undefined ? JSON.stringify(body) : undefined,
-    });
+    }); } catch { throw new ClavexError(0,undefined,"management_transport_error"); }
 
     if (res.status === 204) return undefined as unknown as T;
 
@@ -124,6 +114,8 @@ export class HttpClient {
     }
 
     if (!res.ok) {
+      const redact=(value:string)=>[this.token,this.apiKey].reduce<string>((s,k)=>k?s.split(k).join("[REDACTED]"):s,value);
+      if(resBody!==undefined) { try{resBody=JSON.parse(redact(JSON.stringify(resBody)));}catch{resBody="request rejected";} }
       const msg =
         typeof resBody === "object" &&
         resBody !== null &&

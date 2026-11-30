@@ -13,18 +13,16 @@ export * from "./delegation-runtime.js";
  *   token: process.env.CLAVEX_TOKEN,
  * });
  *
- * // Password-based (auto-login on first call)
- * const client = new ClavexClient("https://auth.example.com", {
- *   email: process.env.CLAVEX_EMAIL,
- *   password: process.env.CLAVEX_PASSWORD,
- *   orgSlug: process.env.CLAVEX_ORG_SLUG, // omit for superadmin
+ * // Headless management: use a tenant-scoped, least-privilege API key.
+ * const automation = new ClavexClient("https://auth.example.com", {
+ *   apiKey: process.env.CLAVEX_API_KEY,
  * });
  *
  * const users = await client.users.list(orgID);
  * ```
  */
 
-export { ClavexError } from "./client.js";
+export { ClavexError, AuthMigrationError, AuthConfigurationError } from "./client.js";
 export type { ClientOptions } from "./client.js";
 export * from "./types.js";
 export * from "./services-core.js";
@@ -164,7 +162,7 @@ export class ClavexClient {
 
   /**
    * @param baseURL - Base URL of the Clavex server (e.g. "https://auth.example.com")
-   * @param opts    - Authentication options (token or email+password)
+   * @param opts    - Explicit management authentication (token or Node-side apiKey)
    */
   constructor(baseURL: string, opts: ClientOptions = {}) {
     this.http = new HttpClient(baseURL, opts);
@@ -233,9 +231,7 @@ export class ClavexClient {
   }
 
   /**
-   * Authenticate with email and password. Stores the token for subsequent calls.
-   * When `ClientOptions.email` and `ClientOptions.password` are set, this is
-   * called automatically on the first API request.
+   * @deprecated Returns AuthMigrationError without sending credentials.
    */
   login(p: LoginParams): Promise<LoginResponse> {
     return this.http.login(p);

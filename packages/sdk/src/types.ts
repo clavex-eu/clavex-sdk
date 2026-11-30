@@ -435,6 +435,7 @@ export interface LoginParams {
   password: string;
 }
 
+/** @deprecated Historical JSON-token shape. login() now throws AuthMigrationError. */
 export interface LoginResponse {
   token: string;
   expires_in: number;

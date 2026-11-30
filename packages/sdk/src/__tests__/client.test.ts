@@ -4,7 +4,7 @@
  * Uses the `fetch` override in ClientOptions to inject a mock so no
  * network requests are made. Covers:
  *   - bearer token injection
- *   - auto-login deduplication
+ *   - typed password migration
  *   - error mapping (ClavexError, isNotFound)
  *   - JSON / 204 / non-JSON responses
  *   - HTTP verb helpers (get/post/put/patch/delete)
@@ -187,31 +187,10 @@ describe("HttpClient.orgPath", () => {
 // ── Auto-login ────────────────────────────────────────────────────────────────
 
 describe("HttpClient auto-login", () => {
-  it("calls login once and deduplicates concurrent calls", async () => {
-    let loginCallCount = 0;
-    const fetchMock = jest.fn(async (url: string) => {
-      if (typeof url === "string" && url.endsWith("/auth/login")) {
-        loginCallCount++;
-        return new Response(JSON.stringify({ token: "auto-token" }), {
-          status: 200,
-          headers: { "Content-Type": "application/json" },
-        });
-      }
-      return new Response(JSON.stringify({ items: [] }), {
-        status: 200,
-        headers: { "Content-Type": "application/json" },
-      });
-    }) as jest.Mock<FetchLike>;
-
-    const c = new HttpClient(BASE, {
-      email: "admin@example.com",
-      password: "secret",
-      fetch: fetchMock as unknown as typeof globalThis.fetch,
-    });
-
-    // Fire 3 concurrent requests — only 1 login should happen.
-    await Promise.all([c.get("/api/v1/orgs"), c.get("/api/v1/orgs"), c.get("/api/v1/orgs")]);
-    expect(loginCallCount).toBe(1);
+  it("rejects legacy password configuration before network access", () => {
+    const fetch=mockFetch(200,{});
+    expect(()=>new HttpClient(BASE,{email:"private@example.invalid",password:"private-password",fetch})).toThrow("password_login_removed");
+    expect(fetch).not.toHaveBeenCalled();
   });
 
   it("setToken() overrides auto-login", async () => {
