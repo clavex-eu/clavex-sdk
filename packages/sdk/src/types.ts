@@ -877,6 +877,11 @@ export interface FederationSubordinate {
   entity_id: string;
   name: string;
   entity_types: string[];
+  jwks?: Record<string, unknown>;
+  jwks_uri?: string;
+  metadata_override?: Record<string, unknown>;
+  metadata_policy?: Record<string, unknown>;
+  constraints?: Record<string, unknown>;
   trust_mark_ids?: string[];
   status: string;
   statement_lifetime_seconds?: number;
@@ -892,6 +897,7 @@ export interface RegisterSubordinateParams {
   jwks_uri?: string;
   metadata_override?: Record<string, unknown>;
   metadata_policy?: Record<string, unknown>;
+  constraints?: Record<string, unknown>;
   trust_mark_ids?: string[];
   status?: string;
   statement_lifetime_seconds?: number;

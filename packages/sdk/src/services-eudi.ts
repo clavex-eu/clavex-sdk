@@ -165,12 +165,114 @@ export class MdocService {
 
 // ── OpenID Federation (trust anchor) ──────────────────────────────────────────
 
+export interface FederationAuthoritySettings {
+  enabled?: boolean;
+  trust_anchor_mode?: boolean;
+  trust_anchor_entity_id?: string;
+  organization_name?: string;
+  contacts?: string[];
+  homepage_uri?: string;
+  logo_uri?: string;
+  statement_lifetime_seconds?: number;
+  automatic_registration?: boolean;
+  explicit_registration?: boolean;
+  authority_hints?: string[];
+  shared_anchors?: string[];
+  anchors?: Array<{entity_id: string; mode: "pinned" | "https_bootstrap"; pins?: string[]; disabled?: boolean}>;
+  signing_credential_id?: string | null;
+  required_rp_trust_marks?: string[];
+  required_op_trust_marks?: string[];
+  resolve_subjects?: string[];
+  historical_keys?: boolean;
+}
+
+export interface FederationAuthority {
+  platform_revision: number;
+  tenant_revision: number;
+  platform?: FederationAuthoritySettings;
+  tenant?: FederationAuthoritySettings;
+}
+
+export interface FederationCredentialReference {
+  id: string;
+  org_id: string | null;
+  purpose: string;
+  state: string;
+  certificate_sha256: string;
+  not_before: string;
+  not_after: string;
+}
+
+export type FederationBrokerKind = "enterprise-saml" | "sweden-connect" | "spid" | "eidas" | "bundid-saml" | "oauth-oidc";
+
+export interface FederationIdentityPolicy {
+  expected_revision: number;
+  [field: string]: unknown;
+}
+
+function providerSegment(id: string): string {
+  if (!id || id === "." || id === ".." || /[/\\?#]/.test(id)) {
+    throw new TypeError("Invalid federation registration identifier");
+  }
+  return encodeURIComponent(id);
+}
+
 /**
  * FederationService manages subordinate entities and trust-mark types.
  * Subordinate operations identify the entity via the `entity_id` query param.
  */
 export class FederationService {
   constructor(private readonly c: HttpClient) {}
+
+  async getAuthority(orgID?: string): Promise<FederationAuthority> {
+    const response = await this.c.get<{authority: FederationAuthority}>(this.authorityPath(orgID));
+    return response.authority;
+  }
+
+  updateAuthority(settings: FederationAuthoritySettings, expected: Pick<FederationAuthority, "platform_revision" | "tenant_revision">, orgID?: string): Promise<FederationAuthority> {
+    const { platform_revision, tenant_revision } = expected;
+    return this.c.put(this.authorityPath(orgID), { settings, platform_revision, tenant_revision });
+  }
+
+  listCredentialReferences(orgID?: string): Promise<FederationCredentialReference[]> {
+    return this.c.get(orgID === undefined
+      ? "/api/v1/superadmin/federation-credentials"
+      : this.c.orgPath(providerSegment(orgID), "/federation-credentials"));
+  }
+
+  getProviderConfiguration<T>(orgID: string, kind: FederationBrokerKind, providerID?: string): Promise<T> {
+    return this.c.get(this.providerPath(orgID, kind, providerID));
+  }
+
+  saveProviderConfiguration<T>(orgID: string, kind: FederationBrokerKind, configuration: FederationIdentityPolicy, providerID?: string): Promise<T> {
+    const path = this.providerPath(orgID, kind, providerID);
+    if (kind === "enterprise-saml" && !providerID) return this.c.post(path, configuration);
+    return this.c.put(path, configuration);
+  }
+
+  private authorityPath(orgID?: string): string {
+    return orgID === undefined ? "/api/v1/superadmin/federation/openid-authority"
+      : this.c.orgPath(providerSegment(orgID), "/federation/openid-authority");
+  }
+
+  private providerPath(orgID: string, kind: FederationBrokerKind, providerID?: string): string {
+    const org = providerSegment(orgID);
+    if (providerID !== undefined && kind !== "oauth-oidc" && kind !== "enterprise-saml") {
+      throw new TypeError("This federation configuration does not accept a provider identifier");
+    }
+    switch (kind) {
+      case "enterprise-saml":
+        return this.c.orgPath(org, "/identity-providers/enterprise-saml" + (providerID ? "/" + providerSegment(providerID) : ""));
+      case "oauth-oidc":
+        return this.c.orgPath(org, "/identity-providers/" + providerSegment(providerID ?? "") + "/lifecycle/config");
+      case "sweden-connect":
+        return this.c.orgPath(org, "/identity-providers/sweden-connect/config");
+      case "spid":
+      case "eidas":
+      case "bundid-saml":
+        return this.c.orgPath(org, "/" + kind + "/identity-policy");
+    }
+  }
 
   /** status: "active" | "suspended" | "revoked" | "all" | "" (default). */
   async listSubordinates(orgID: string, status = ""): Promise<FederationSubordinate[]> {
