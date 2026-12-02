@@ -165,7 +165,19 @@ export class MdocService {
 
 // ── OpenID Federation (trust anchor) ──────────────────────────────────────────
 
+/** Experimental public policy. Omit/null for stable behavior. Never include attestations or keys. */
+export interface WalletFederationDraft06 {
+  version: "draft-06";
+  trust_anchor: string;
+  wallet_providers?: string[];
+  credential_issuers?: string[];
+  issuance_types?: string[];
+  verifier_queries?: Array<Record<string, unknown>>;
+  required_marks?: Record<string, string[]>;
+}
+
 export interface FederationAuthoritySettings {
+  wallet_federation?: WalletFederationDraft06 | null;
   enabled?: boolean;
   trust_anchor_mode?: boolean;
   trust_anchor_entity_id?: string;
