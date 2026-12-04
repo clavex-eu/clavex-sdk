@@ -1,7 +1,7 @@
 {
   "name": "@clavex/react",
-  "version": "1.1.0",
-  "description": "React SDK for Clavex Identity Platform — useUser, useOrg, useSignIn, usePasskey, useAuthZen, ClavexWallet",
+  "version": "1.1.1",
+  "description": "React SDK for Clavex Identity Platform \u2014 useUser, useOrg, useSignIn, usePasskey, useAuthZen, ClavexWallet",
   "main": "./dist/index.js",
   "module": "./dist/index.mjs",
   "types": "./dist/index.d.ts",
