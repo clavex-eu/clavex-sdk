@@ -1,3 +1,4 @@
+import { normalizeTrustMarkType, type TrustMarkTypeWire } from "./federation-wire.js";
 import { HttpClient } from "./client.js";
 import {
   VCICredentialConfig,
@@ -188,7 +189,7 @@ export interface FederationAuthoritySettings {
   statement_lifetime_seconds?: number;
   automatic_registration?: boolean;
   explicit_registration?: boolean;
-  authority_hints?: string[];
+  authority_hints?: string[] | null;
   shared_anchors?: string[];
   anchors?: Array<{entity_id: string; mode: "pinned" | "https_bootstrap"; pins?: string[]; disabled?: boolean}>;
   signing_credential_id?: string | null;
@@ -313,12 +314,13 @@ export class FederationService {
     return this.c.delete(path);
   }
 
-  listTrustMarkTypes(orgID: string): Promise<TrustMarkType[]> {
-    return this.c.get(this.c.orgPath(orgID, "/federation/trust-mark-types"));
+  async listTrustMarkTypes(orgID: string): Promise<TrustMarkType[]> {
+    const records = await this.c.get<Array<TrustMarkType | TrustMarkTypeWire> | null>(this.c.orgPath(orgID, "/federation/trust-mark-types"));
+    return (records ?? []).map(normalizeTrustMarkType);
   }
 
-  upsertTrustMarkType(orgID: string, p: UpsertTrustMarkTypeParams): Promise<TrustMarkType> {
-    return this.c.post(this.c.orgPath(orgID, "/federation/trust-mark-types"), p);
+  async upsertTrustMarkType(orgID: string, p: UpsertTrustMarkTypeParams): Promise<TrustMarkType> {
+    return normalizeTrustMarkType(await this.c.post<TrustMarkType | TrustMarkTypeWire>(this.c.orgPath(orgID, "/federation/trust-mark-types"), p));
   }
 
   /** Revoke an issued trust mark. Parameters are sent in the DELETE body. */
