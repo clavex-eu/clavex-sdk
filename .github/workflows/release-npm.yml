@@ -6,6 +6,15 @@
 name: release-npm
 
 on:
+  workflow_dispatch:
+    inputs:
+      ga_package:
+        description: Frozen Clavex 3.0 package to publish via OIDC
+        required: true
+        type: choice
+        options:
+          - '@clavex/sdk@2.0.0'
+          - '@clavex/react@1.1.1'
   push:
     tags:
       # name@x.y.z (unscoped, e.g. create-clavex-app@1.0.0)
@@ -20,6 +29,7 @@ permissions:
 
 jobs:
   publish:
+    if: github.event_name != 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -111,3 +121,78 @@ jobs:
         run: npm publish --provenance --access public
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+
+  publish-ga-oidc:
+    if: github.event_name == 'workflow_dispatch' && github.repository == 'clavex-eu/clavex-sdk'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      RELEASE_TAG: ${{ inputs.ga_package }}
+      RELEASE_SOURCE: b55ac652bd3bca8cee4df24fb0937b92cf0ce498
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: b55ac652bd3bca8cee4df24fb0937b92cf0ce498
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24.14.1
+          registry-url: https://registry.npmjs.org
+      - run: npm install --global npm@11.11.0
+      - name: Verify the immutable source and existing release tag
+        shell: bash
+        run: |
+          set -euo pipefail
+          case "$RELEASE_TAG" in
+            '@clavex/sdk@2.0.0'|'@clavex/react@1.1.1') ;;
+            *) exit 1 ;;
+          esac
+          test "$(git rev-parse HEAD)" = "$RELEASE_SOURCE"
+          test "$(git rev-parse "$RELEASE_TAG^{}")" = "$RELEASE_SOURCE"
+      - run: npm ci
+      - name: Reproduce only the selected approved package
+        run: npm run build --workspace "${RELEASE_TAG%@*}"
+      - name: Enforce frozen archive and license
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/clavex-ga-oidc"
+          npm pack --workspace "${RELEASE_TAG%@*}" --pack-destination "$RUNNER_TEMP/clavex-ga-oidc" --json > "$RUNNER_TEMP/clavex-ga-oidc/pack.json"
+          node --input-type=module <<'JS'
+          import fs from 'node:fs';
+          import path from 'node:path';
+          import crypto from 'node:crypto';
+          import {execFileSync} from 'node:child_process';
+          const expected=JSON.parse(fs.readFileSync('release/3.0.0-packages.json'))[process.env.RELEASE_TAG];
+          if (!expected) throw new Error('Unapproved package');
+          const dir=path.join(process.env.RUNNER_TEMP,'clavex-ga-oidc');
+          const pack=JSON.parse(fs.readFileSync(path.join(dir,'pack.json')));
+          if(pack.length!==1 || pack[0].name!==expected.name || pack[0].version!==expected.version || pack[0].filename!==expected.filename) throw new Error('Package mismatch');
+          const archive=path.join(dir,expected.filename);
+          if(crypto.createHash('sha256').update(fs.readFileSync(archive)).digest('hex')!==expected.sha256) throw new Error('Frozen archive mismatch');
+          execFileSync('python3',['scripts/check_npm_package_license.py',archive,'--spdx','Apache-2.0','--license-text','LICENSE'],{stdio:'inherit'});
+          fs.appendFileSync(process.env.GITHUB_ENV,`GA_ARCHIVE=${archive}\n`);
+          JS
+      - name: Publish with Trusted Publishing only and verify registry integrity
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$ACTIONS_ID_TOKEN_REQUEST_URL"
+          test -n "$ACTIONS_ID_TOKEN_REQUEST_TOKEN"
+          export NPM_CONFIG_USERCONFIG="$RUNNER_TEMP/clavex-ga-oidc/npmrc"
+          export NPM_CONFIG_GLOBALCONFIG=/dev/null
+          printf 'registry=https://registry.npmjs.org/\n' > "$NPM_CONFIG_USERCONFIG"
+          env -u NODE_AUTH_TOKEN -u NPM_TOKEN npm publish "$GA_ARCHIVE" --provenance --access public
+          env -u NODE_AUTH_TOKEN -u NPM_TOKEN npm view "$RELEASE_TAG" dist.integrity --json > "$RUNNER_TEMP/clavex-ga-oidc/registry.json"
+          node --input-type=module <<'JS'
+          import fs from 'node:fs';
+          const expected=JSON.parse(fs.readFileSync('release/3.0.0-packages.json'))[process.env.RELEASE_TAG];
+          const actual=JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP+'/clavex-ga-oidc/registry.json'));
+          if(actual!==expected.integrity) throw new Error('Registry integrity mismatch');
+          JS
+      - name: Remove task-owned runner package staging
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/clavex-ga-oidc"
