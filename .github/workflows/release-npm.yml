@@ -15,6 +15,11 @@ on:
         options:
           - '@clavex/sdk@2.0.0'
           - '@clavex/react@1.1.1'
+      verify_only:
+        description: Verify an already published immutable package without publishing again
+        required: false
+        type: boolean
+        default: false
   push:
     tags:
       # name@x.y.z (unscoped, e.g. create-clavex-app@1.0.0)
@@ -141,7 +146,8 @@ jobs:
         with:
           node-version: 24.14.1
           registry-url: https://registry.npmjs.org
-      - run: npm install --global npm@11.11.0
+      - if: ${{ !inputs.verify_only }}
+        run: npm install --global npm@11.11.0
       - name: Verify the immutable source and existing release tag
         shell: bash
         run: |
@@ -152,10 +158,13 @@ jobs:
           esac
           test "$(git rev-parse HEAD)" = "$RELEASE_SOURCE"
           test "$(git rev-parse "$RELEASE_TAG^{}")" = "$RELEASE_SOURCE"
-      - run: npm ci
+      - if: ${{ !inputs.verify_only }}
+        run: npm ci
       - name: Reproduce only the selected approved package
+        if: ${{ !inputs.verify_only }}
         run: npm run build --workspace "${RELEASE_TAG%@*}"
       - name: Enforce frozen archive and license
+        if: ${{ !inputs.verify_only }}
         shell: bash
         run: |
           set -euo pipefail
@@ -176,7 +185,8 @@ jobs:
           execFileSync('python3',['scripts/check_npm_package_license.py',archive,'--spdx','Apache-2.0','--license-text','LICENSE'],{stdio:'inherit'});
           fs.appendFileSync(process.env.GITHUB_ENV,`GA_ARCHIVE=${archive}\n`);
           JS
-      - name: Publish with Trusted Publishing only and verify registry integrity
+      - name: Publish with Trusted Publishing only
+        if: ${{ !inputs.verify_only }}
         shell: bash
         run: |
           set -euo pipefail
@@ -186,12 +196,38 @@ jobs:
           export NPM_CONFIG_GLOBALCONFIG=/dev/null
           printf 'registry=https://registry.npmjs.org/\n' > "$NPM_CONFIG_USERCONFIG"
           env -u NODE_AUTH_TOKEN -u NPM_TOKEN npm publish "$GA_ARCHIVE" --provenance --access public
-          env -u NODE_AUTH_TOKEN -u NPM_TOKEN npm view "$RELEASE_TAG" dist.integrity --json > "$RUNNER_TEMP/clavex-ga-oidc/registry.json"
+      - name: Verify anonymous registry availability, integrity and exact bytes
+        shell: bash
+        run: |
           node --input-type=module <<'JS'
           import fs from 'node:fs';
+          import crypto from 'node:crypto';
           const expected=JSON.parse(fs.readFileSync('release/3.0.0-packages.json'))[process.env.RELEASE_TAG];
-          const actual=JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP+'/clavex-ga-oidc/registry.json'));
-          if(actual!==expected.integrity) throw new Error('Registry integrity mismatch');
+          if (!expected) throw new Error('Unapproved package');
+          const delay=()=>new Promise(r=>setTimeout(r,5000));
+          let metadata;
+          for(let n=0;n<60;n++){
+            const url=`https://registry.npmjs.org/${expected.name}/${expected.version}?publication=${Date.now()}`;
+            const response=await fetch(url,{headers:{'Cache-Control':'no-cache'}});
+            if(response.status===404){await delay();continue;}
+            if(!response.ok) throw new Error(`Registry HTTP ${response.status}`);
+            metadata=await response.json();
+            if(metadata.dist?.attestations?.url) break;
+            metadata=undefined; await delay();
+          }
+          if(!metadata || metadata.dist.integrity!==expected.integrity) throw new Error('Registry metadata/integrity unavailable or mismatched');
+          const uri=new URL(metadata.dist.tarball);
+          if(uri.protocol!=='https:' || uri.hostname!=='registry.npmjs.org') throw new Error('Unexpected artifact host');
+          let archive;
+          for(let n=0;n<60;n++){
+            const response=await fetch(uri,{headers:{'Cache-Control':'no-cache'}});
+            if(response.status===404){await delay();continue;}
+            if(!response.ok) throw new Error(`Tarball HTTP ${response.status}`);
+            archive=Buffer.from(await response.arrayBuffer()); break;
+          }
+          if(!archive || crypto.createHash('sha256').update(archive).digest('hex')!==expected.sha256) throw new Error('Public archive mismatch');
+          if('sha512-'+crypto.createHash('sha512').update(archive).digest('base64')!==expected.integrity) throw new Error('Public archive integrity mismatch');
+          console.log(`Verified ${expected.name}@${expected.version}: ${expected.sha256}`);
           JS
       - name: Remove task-owned runner package staging
         if: always()
