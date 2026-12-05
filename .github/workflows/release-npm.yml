@@ -26,13 +26,14 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 24.14.1
           cache: npm
           registry-url: 'https://registry.npmjs.org'
 
+      - run: npm install --global npm@11.11.0
+
       - run: npm ci
 
-      - run: npm run build
 
       - name: Resolve package directory from tag
         id: pkg
@@ -49,7 +50,63 @@ jobs:
           echo "dir=$dir" >> "$GITHUB_OUTPUT"
           echo "Publishing $name from $dir"
 
-      - name: Publish
+      - name: Build selected GA package or preserve the other package build
+        shell: bash
+        run: |
+          if [[ "$GITHUB_REF_NAME" == '@clavex/sdk@2.0.0' || "$GITHUB_REF_NAME" == '@clavex/react@1.1.1' ]]; then
+            npm run build --workspace "${GITHUB_REF_NAME%@*}"
+          else
+            npm run build
+          fi
+
+      - name: Verify the exact selected GA archive and license
+        id: ga
+        if: github.ref_name == '@clavex/sdk@2.0.0' || github.ref_name == '@clavex/react@1.1.1'
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/clavex-ga-pack"
+          npm pack --workspace "${GITHUB_REF_NAME%@*}" --pack-destination "$RUNNER_TEMP/clavex-ga-pack" --json > "$RUNNER_TEMP/clavex-ga-pack/pack.json"
+          node --input-type=module <<'JS'
+          import fs from 'node:fs';
+          import path from 'node:path';
+          import crypto from 'node:crypto';
+          import {execFileSync} from 'node:child_process';
+          const expected=JSON.parse(fs.readFileSync('release/3.0.0-packages.json'))[process.env.GITHUB_REF_NAME];
+          if (!expected) throw new Error('Unapproved GA tag');
+          const dir=path.join(process.env.RUNNER_TEMP,'clavex-ga-pack');
+          const pack=JSON.parse(fs.readFileSync(path.join(dir,'pack.json')));
+          if (pack.length!==1 || pack[0].name!==expected.name || pack[0].version!==expected.version || pack[0].filename!==expected.filename) throw new Error('Package/tag mismatch');
+          const archive=path.join(dir,expected.filename);
+          if (crypto.createHash('sha256').update(fs.readFileSync(archive)).digest('hex')!==expected.sha256) throw new Error('Artifact differs from reviewed bytes; stop publication');
+          execFileSync('python3',['scripts/check_npm_package_license.py',archive,'--spdx','Apache-2.0','--license-text','LICENSE'],{stdio:'inherit'});
+          fs.appendFileSync(process.env.GITHUB_OUTPUT,`archive=${archive}\n`);
+          JS
+
+      - name: Publish verified GA archive with npm provenance
+        if: steps.ga.outputs.archive != ''
+        run: npm publish "$GA_ARCHIVE" --provenance --access public
+        env:
+          GA_ARCHIVE: ${{ steps.ga.outputs.archive }}
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+
+      - name: Verify registry integrity after GA publication
+        if: steps.ga.outputs.archive != ''
+        shell: bash
+        run: |
+          npm view "$GITHUB_REF_NAME" dist.integrity --json > "$RUNNER_TEMP/clavex-ga-pack/registry.json"
+          node --input-type=module <<'JS'
+          import fs from 'node:fs';
+          const expected=JSON.parse(fs.readFileSync('release/3.0.0-packages.json'))[process.env.GITHUB_REF_NAME];
+          const actual=JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP+'/clavex-ga-pack/registry.json'));
+          if (actual!==expected.integrity) throw new Error('Published archive integrity mismatch');
+          JS
+
+      - name: Remove task-owned GA package staging
+        if: always() && (github.ref_name == '@clavex/sdk@2.0.0' || github.ref_name == '@clavex/react@1.1.1')
+        run: rm -rf "$RUNNER_TEMP/clavex-ga-pack"
+
+      - name: Publish other existing packages
+        if: steps.ga.outputs.archive == ''
         working-directory: ${{ steps.pkg.outputs.dir }}
         run: npm publish --provenance --access public
         env:

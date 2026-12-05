@@ -1,0 +1,16 @@
+{
+  "@clavex/sdk@2.0.0": {
+    "name": "@clavex/sdk",
+    "version": "2.0.0",
+    "filename": "clavex-sdk-2.0.0.tgz",
+    "sha256": "7ec7092ecd0d78064c81c493d7e76f52e1b8871c88e992ebd1cdc7576cae4442",
+    "integrity": "sha512-PNTPOyLYn1phEzbOs6tCDVMBqRaiiL06jnoktpQtN/m0OfGKbgPnwL7MGjedIgeAKx94rQms5sXYoGDPWoC9dA=="
+  },
+  "@clavex/react@1.1.1": {
+    "name": "@clavex/react",
+    "version": "1.1.1",
+    "filename": "clavex-react-1.1.1.tgz",
+    "sha256": "ee88cdc700a7d03534d6a7f19b5d0a9ccc8c0274ac5fe86a14920286348943c7",
+    "integrity": "sha512-NfW0CjILV2iiQrsn38DIDrjUhFlM2ngrANVldoi4uTWky6THUeqAPTpH5BOXimDARrrStCtQgHgbHsBdMlOAXA=="
+  }
+}
