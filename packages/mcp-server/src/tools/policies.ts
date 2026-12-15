@@ -1,3 +1,4 @@
+import { toolInput, identifier } from "../inputs.js";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { getClient } from "../client.js";
@@ -17,9 +18,9 @@ Each rule matches conditions (country, IP range, device, time) and applies an ac
 Returns: id, name, priority, action, conditions summary, is_active.
 
 Use when: "show auth policies for org <id>", "what geo-blocking rules are active?".`,
-      inputSchema: {
-        org_id: z.string().uuid().describe("Organization UUID"),
-      },
+      inputSchema: toolInput({
+        org_id: identifier.describe("Organization UUID"),
+      }),
       annotations: { readOnlyHint: true, destructiveHint: false },
     },
     async ({ org_id }) =>
@@ -63,14 +64,14 @@ Returns: Created policy rule JSON.
 Examples:
   - "block all logins from Russia" → action=deny, conditions={"country":["RU"]}
   - "require MFA for everyone" → action=require_mfa, conditions={}`,
-      inputSchema: {
-        org_id:      z.string().uuid().describe("Organization UUID"),
+      inputSchema: toolInput({
+        org_id:      identifier.describe("Organization UUID"),
         name:        z.string().describe("Rule name"),
         priority:    z.number().int().min(1).describe("Evaluation order (lower = first)"),
         action:      z.enum(["allow", "deny", "require_mfa"]).describe("Action when rule matches"),
-        conditions:  z.record(z.unknown()).describe("Match conditions JSON object"),
+        conditions:  z.record(z.string(), z.unknown()).describe("Match conditions JSON object"),
         description: z.string().optional().describe("Human-readable explanation"),
-      },
+      }),
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
     },
     async ({ org_id, name, priority, action, conditions, description }) =>
@@ -91,10 +92,10 @@ Examples:
       description: `Delete an auth-flow policy rule. Logins previously affected by this rule will no longer be restricted by it.
 
 Use when: "remove policy rule <id>", "delete the block-russia rule".`,
-      inputSchema: {
-        org_id:  z.string().uuid().describe("Organization UUID"),
-        rule_id: z.string().uuid().describe("Policy rule UUID"),
-      },
+      inputSchema: toolInput({
+        org_id:  identifier.describe("Organization UUID"),
+        rule_id: identifier.describe("Policy rule UUID"),
+      }),
       annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true },
     },
     async ({ org_id, rule_id }) =>
@@ -124,13 +125,13 @@ Returns:
   - outcome.action: "allow" | "deny" | "require_mfa"
   - matched_rule: the first rule that matched (or null if no match → default allow)
   - trace: evaluation trace of all rules checked`,
-      inputSchema: {
-        org_id:      z.string().uuid().describe("Organization UUID"),
-        user_id:     z.string().uuid().optional().describe("User UUID to simulate (considers group memberships)"),
+      inputSchema: toolInput({
+        org_id:      identifier.describe("Organization UUID"),
+        user_id:     identifier.optional().describe("User UUID to simulate (considers group memberships)"),
         ip_address:  z.string().optional().describe("Simulated IP address, e.g. 1.2.3.4"),
         country:     z.string().length(2).optional().describe("ISO 3166-1 alpha-2 country code, e.g. RU"),
         device_type: z.enum(["mobile", "desktop"]).optional().describe("Device type"),
-      },
+      }),
       annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true },
     },
     async ({ org_id, user_id, ip_address, country, device_type }) =>
@@ -177,9 +178,9 @@ Returns: API key JSON including the one-time plaintext secret.
 IMPORTANT: Save the secret immediately — it will never be shown again.
 
 Use when: "create API key for Terraform", "generate service account credentials".`,
-      inputSchema: {
+      inputSchema: toolInput({
         name: z.string().describe("API key name / description, e.g. 'terraform-provisioner'"),
-      },
+      }),
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
     },
     async ({ name }) =>
@@ -197,9 +198,9 @@ Use when: "create API key for Terraform", "generate service account credentials"
       description: `Delete a superadmin API key. Any service using it will immediately lose access.
 
 Use when: "revoke API key <id>", "delete the terraform API key".`,
-      inputSchema: {
-        key_id: z.string().uuid().describe("API key UUID"),
-      },
+      inputSchema: toolInput({
+        key_id: identifier.describe("API key UUID"),
+      }),
       annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true },
     },
     async ({ key_id }) =>
@@ -217,9 +218,9 @@ Use when: "revoke API key <id>", "delete the terraform API key".`,
       description: `Get current usage metrics for an organization: active users, sessions, API calls.
 
 Use when: "how many users does org <id> have?", "what's the monthly auth volume?".`,
-      inputSchema: {
-        org_id: z.string().uuid().describe("Organization UUID"),
-      },
+      inputSchema: toolInput({
+        org_id: identifier.describe("Organization UUID"),
+      }),
       annotations: { readOnlyHint: true, destructiveHint: false },
     },
     async ({ org_id }) =>

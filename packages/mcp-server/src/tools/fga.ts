@@ -1,3 +1,4 @@
+import { toolInput, identifier } from "../inputs.js";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { getClient } from "../client.js";
@@ -25,12 +26,12 @@ Use when:
   "can user alice read document budget-2025?"
   "does team:engineering have owner access on project:phoenix?"
   "verifica se l'utente <id> può approvare il documento <id>"`,
-      inputSchema: {
-        org_id:   z.string().uuid().describe("Organization UUID"),
+      inputSchema: toolInput({
+        org_id:   identifier.describe("Organization UUID"),
         user:     z.string().describe("Subject — e.g. 'user:alice-uuid' or 'team:engineering'"),
         relation: z.string().describe("Relation to check — e.g. 'can_read', 'owner', 'member'"),
         object:   z.string().describe("Object — e.g. 'document:budget-2025'"),
-      },
+      }),
       annotations: { readOnlyHint: true, destructiveHint: false },
     },
     async ({ org_id, user, relation, object }) =>
@@ -68,13 +69,13 @@ Use when:
   "add team:engineering as member of project:phoenix"
   "revoke bob's owner access on document:payroll"
   "concedi a <user> il ruolo <relation> su <object>"`,
-      inputSchema: {
-        org_id:   z.string().uuid().describe("Organization UUID"),
+      inputSchema: toolInput({
+        org_id:   identifier.describe("Organization UUID"),
         user:     z.string().describe("Subject — e.g. 'user:alice-uuid'"),
         relation: z.string().describe("Relation — e.g. 'owner', 'viewer', 'member'"),
         object:   z.string().describe("Object — e.g. 'document:budget-2025'"),
         delete:   z.boolean().default(false).describe("Set true to REMOVE the relationship (default: false = create)"),
-      },
+      }),
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
     },
     async ({ org_id, user, relation, object, delete: del }) =>
@@ -113,13 +114,13 @@ Use when:
   "what permissions does team:engineering have?"
   "show all owners of document:payroll"
   "elenca i diritti dell'utente <id>"`,
-      inputSchema: {
-        org_id:    z.string().uuid().describe("Organization UUID"),
+      inputSchema: toolInput({
+        org_id:    identifier.describe("Organization UUID"),
         user:      z.string().optional().describe("Filter by subject (partial match ok)"),
         relation:  z.string().optional().describe("Filter by relation"),
         object:    z.string().optional().describe("Filter by object or object type prefix"),
         page_size: z.number().int().min(1).max(100).default(50).describe("Max results (1-100)"),
-      },
+      }),
       annotations: { readOnlyHint: true, destructiveHint: false },
     },
     async ({ org_id, user, relation, object, page_size }) =>

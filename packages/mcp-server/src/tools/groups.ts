@@ -1,3 +1,4 @@
+import { toolInput, identifier } from "../inputs.js";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { getClient } from "../client.js";
@@ -13,9 +14,9 @@ export function registerGroupTools(server: McpServer): void {
 Returns: id, name, description, member_count.
 
 Use when: "show groups in org <id>", "what groups exist for acme?".`,
-      inputSchema: {
-        org_id: z.string().uuid().describe("Organization UUID"),
-      },
+      inputSchema: toolInput({
+        org_id: identifier.describe("Organization UUID"),
+      }),
       annotations: { readOnlyHint: true, destructiveHint: false },
     },
     async ({ org_id }) =>
@@ -41,11 +42,11 @@ Args:
 Returns: Created group JSON.
 
 Use when: "create group Admins in org <id>", "add a new security group".`,
-      inputSchema: {
-        org_id:      z.string().uuid().describe("Organization UUID"),
+      inputSchema: toolInput({
+        org_id:      identifier.describe("Organization UUID"),
         name:        z.string().describe("Group name"),
         description: z.string().optional().describe("Group description"),
-      },
+      }),
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
     },
     async ({ org_id, name, description }) =>
@@ -67,10 +68,10 @@ Use when: "create group Admins in org <id>", "add a new security group".`,
 Returns: id, email, first_name, last_name of each member.
 
 Use when: "who is in the Admins group?", "list members of group <id>".`,
-      inputSchema: {
-        org_id:   z.string().uuid().describe("Organization UUID"),
-        group_id: z.string().uuid().describe("Group UUID"),
-      },
+      inputSchema: toolInput({
+        org_id:   identifier.describe("Organization UUID"),
+        group_id: identifier.describe("Group UUID"),
+      }),
       annotations: { readOnlyHint: true, destructiveHint: false },
     },
     async ({ org_id, group_id }) =>
@@ -89,11 +90,11 @@ Use when: "who is in the Admins group?", "list members of group <id>".`,
       description: `Add a user to a group.
 
 Use when: "add Alice to the Admins group", "put user <user_id> in group <group_id>".`,
-      inputSchema: {
-        org_id:   z.string().uuid().describe("Organization UUID"),
-        group_id: z.string().uuid().describe("Group UUID"),
-        user_id:  z.string().uuid().describe("User UUID to add"),
-      },
+      inputSchema: toolInput({
+        org_id:   identifier.describe("Organization UUID"),
+        group_id: identifier.describe("Group UUID"),
+        user_id:  identifier.describe("User UUID to add"),
+      }),
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
     },
     async ({ org_id, group_id, user_id }) =>
@@ -112,11 +113,11 @@ Use when: "add Alice to the Admins group", "put user <user_id> in group <group_i
       description: `Remove a user from a group.
 
 Use when: "remove Alice from the Admins group", "revoke group membership for user <id>".`,
-      inputSchema: {
-        org_id:   z.string().uuid().describe("Organization UUID"),
-        group_id: z.string().uuid().describe("Group UUID"),
-        user_id:  z.string().uuid().describe("User UUID to remove"),
-      },
+      inputSchema: toolInput({
+        org_id:   identifier.describe("Organization UUID"),
+        group_id: identifier.describe("Group UUID"),
+        user_id:  identifier.describe("User UUID to remove"),
+      }),
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
     },
     async ({ org_id, group_id, user_id }) =>
@@ -138,9 +139,9 @@ Use when: "remove Alice from the Admins group", "revoke group membership for use
 Returns: id, name, description for each role.
 
 Use when: "what roles are available in org <id>?", "list permissions/roles".`,
-      inputSchema: {
-        org_id: z.string().uuid().describe("Organization UUID"),
-      },
+      inputSchema: toolInput({
+        org_id: identifier.describe("Organization UUID"),
+      }),
       annotations: { readOnlyHint: true, destructiveHint: false },
     },
     async ({ org_id }) =>
@@ -159,11 +160,11 @@ Use when: "what roles are available in org <id>?", "list permissions/roles".`,
       description: `Assign a role to a user in an organization.
 
 Use when: "give Alice the admin role", "assign role <id> to user <id>".`,
-      inputSchema: {
-        org_id:  z.string().uuid().describe("Organization UUID"),
-        role_id: z.string().uuid().describe("Role UUID"),
-        user_id: z.string().uuid().describe("User UUID"),
-      },
+      inputSchema: toolInput({
+        org_id:  identifier.describe("Organization UUID"),
+        role_id: identifier.describe("Role UUID"),
+        user_id: identifier.describe("User UUID"),
+      }),
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
     },
     async ({ org_id, role_id, user_id }) =>
@@ -182,11 +183,11 @@ Use when: "give Alice the admin role", "assign role <id> to user <id>".`,
       description: `Revoke a role from a user in an organization.
 
 Use when: "remove admin role from Alice", "revoke role <id> from user <id>".`,
-      inputSchema: {
-        org_id:  z.string().uuid().describe("Organization UUID"),
-        role_id: z.string().uuid().describe("Role UUID"),
-        user_id: z.string().uuid().describe("User UUID"),
-      },
+      inputSchema: toolInput({
+        org_id:  identifier.describe("Organization UUID"),
+        role_id: identifier.describe("Role UUID"),
+        user_id: identifier.describe("User UUID"),
+      }),
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
     },
     async ({ org_id, role_id, user_id }) =>

@@ -1,3 +1,4 @@
+import { toolInput, identifier, uri } from "../inputs.js";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { getClient } from "../client.js";
@@ -14,9 +15,9 @@ export function registerIDPTools(server: McpServer): void {
 Returns: id, provider_type, name, issuer, is_active.
 
 Use when: "what SSO providers does org <id> have?", "list identity providers for acme".`,
-      inputSchema: {
-        org_id: z.string().uuid().describe("Organization UUID"),
-      },
+      inputSchema: toolInput({
+        org_id: identifier.describe("Organization UUID"),
+      }),
       annotations: { readOnlyHint: true, destructiveHint: false },
     },
     async ({ org_id }) =>
@@ -36,10 +37,10 @@ Use when: "what SSO providers does org <id> have?", "list identity providers for
       description: `Get full configuration details of an identity provider.
 
 Use when: "show IdP config for <id>", "what are the SAML settings for this org?".`,
-      inputSchema: {
-        org_id: z.string().uuid().describe("Organization UUID"),
-        idp_id: z.string().uuid().describe("Identity Provider UUID"),
-      },
+      inputSchema: toolInput({
+        org_id: identifier.describe("Organization UUID"),
+        idp_id: identifier.describe("Identity Provider UUID"),
+      }),
       annotations: { readOnlyHint: true, destructiveHint: false },
     },
     async ({ org_id, idp_id }) =>
@@ -61,9 +62,9 @@ Use when: "show IdP config for <id>", "what are the SAML settings for this org?"
 Returns: id, url, event_types, is_active.
 
 Use when: "show webhooks for org <id>", "what events does acme receive?".`,
-      inputSchema: {
-        org_id: z.string().uuid().describe("Organization UUID"),
-      },
+      inputSchema: toolInput({
+        org_id: identifier.describe("Organization UUID"),
+      }),
       annotations: { readOnlyHint: true, destructiveHint: false },
     },
     async ({ org_id }) =>
@@ -94,12 +95,12 @@ Returns: Created webhook JSON with signing secret.
 IMPORTANT: Save the signing_secret — used to verify webhook signatures (HMAC-SHA256).
 
 Use when: "add a webhook to notify my app on user.created", "set up event delivery to <url>".`,
-      inputSchema: {
-        org_id:      z.string().uuid().describe("Organization UUID"),
-        url:         z.string().url().describe("HTTPS endpoint URL"),
+      inputSchema: toolInput({
+        org_id:      identifier.describe("Organization UUID"),
+        url:         uri.describe("HTTPS endpoint URL"),
         event_types: z.array(z.string()).describe('Events to subscribe to, e.g. ["user.created"]'),
         description: z.string().optional().describe("Human-readable label"),
-      },
+      }),
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
     },
     async ({ org_id, url, event_types, description }) =>
@@ -122,10 +123,10 @@ Use when: "add a webhook to notify my app on user.created", "set up event delive
       description: `Delete a webhook endpoint. No more events will be delivered to its URL.
 
 Use when: "remove webhook <id>", "unsubscribe endpoint from events".`,
-      inputSchema: {
-        org_id:     z.string().uuid().describe("Organization UUID"),
-        webhook_id: z.string().uuid().describe("Webhook UUID"),
-      },
+      inputSchema: toolInput({
+        org_id:     identifier.describe("Organization UUID"),
+        webhook_id: identifier.describe("Webhook UUID"),
+      }),
       annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true },
     },
     async ({ org_id, webhook_id }) =>

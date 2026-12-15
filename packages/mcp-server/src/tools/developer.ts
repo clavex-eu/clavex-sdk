@@ -1,3 +1,4 @@
+import { toolInput, identifier, uri } from "../inputs.js";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { getClient } from "../client.js";
@@ -338,13 +339,13 @@ Args:
   framework  — One of: nextjs | react | express | go
   app_name   — Human-readable name for the client registration (e.g. "My Dashboard")
   client_id  — (optional) Reuse an existing client_id instead of creating a new one`,
-      inputSchema: {
-        org_id:    z.string().uuid().describe("Organization UUID"),
-        app_url:   z.string().url().describe("Base URL of the app, e.g. http://localhost:3000"),
+      inputSchema: toolInput({
+        org_id:    identifier.describe("Organization UUID"),
+        app_url:   uri.describe("Base URL of the app, e.g. http://localhost:3000"),
         framework: z.enum(["nextjs", "react", "express", "go"]).describe("Target framework"),
         app_name:  z.string().min(1).describe("Human-readable app name"),
         client_id: z.string().optional().describe("Reuse existing client_id (skip registration)"),
-      },
+      }),
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
     },
     async ({ org_id, app_url, framework, app_name, client_id: existingClientId }) =>
@@ -447,10 +448,10 @@ Also handles Clavex-specific HTTP error bodies (pass the full JSON body as error
 Args:
   error_code  — The OAuth2 error code string (e.g. "invalid_grant")
   error_body  — (optional) Full JSON response body from the server for extra context`,
-      inputSchema: {
+      inputSchema: toolInput({
         error_code: z.string().describe('OAuth2 error code, e.g. "invalid_grant"'),
         error_body: z.string().optional().describe("Full JSON error response body (optional)"),
-      },
+      }),
       annotations: { readOnlyHint: true, destructiveHint: false },
     },
     async ({ error_code, error_body }) =>
@@ -510,10 +511,10 @@ Use when a developer asks:
 Args:
   org_id    — Organization UUID
   client_id — The OIDC client_id`,
-      inputSchema: {
-        org_id:    z.string().uuid().describe("Organization UUID"),
+      inputSchema: toolInput({
+        org_id:    identifier.describe("Organization UUID"),
         client_id: z.string().describe("OIDC client_id"),
-      },
+      }),
       annotations: { readOnlyHint: true, destructiveHint: false },
     },
     async ({ org_id, client_id }) =>
@@ -593,12 +594,12 @@ Args:
   client_id                 — The OIDC client_id
   redirect_uris             — URIs to add (merged with existing ones)
   post_logout_redirect_uris — (optional) Post-logout URIs to add`,
-      inputSchema: {
-        org_id:                    z.string().uuid().describe("Organization UUID"),
+      inputSchema: toolInput({
+        org_id:                    identifier.describe("Organization UUID"),
         client_id:                 z.string().describe("OIDC client_id"),
-        redirect_uris:             z.array(z.string().url()).min(1).describe("Redirect URIs to add"),
-        post_logout_redirect_uris: z.array(z.string().url()).optional().describe("Post-logout URIs to add"),
-      },
+        redirect_uris:             z.array(uri).min(1).describe("Redirect URIs to add"),
+        post_logout_redirect_uris: z.array(uri).optional().describe("Post-logout URIs to add"),
+      }),
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
     },
     async ({ org_id, client_id, redirect_uris, post_logout_redirect_uris }) =>

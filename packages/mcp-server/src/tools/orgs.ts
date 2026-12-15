@@ -1,3 +1,4 @@
+import { toolInput, identifier, uri } from "../inputs.js";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { getClient } from "../client.js";
@@ -34,9 +35,9 @@ Use when: "show me all tenants", "list all orgs", "how many organizations are th
 Returns full JSON of the org object.
 
 Use when: "get org abc123", "show details of organization <id>".`,
-      inputSchema: {
-        org_id: z.string().uuid().describe("Organization UUID"),
-      },
+      inputSchema: toolInput({
+        org_id: identifier.describe("Organization UUID"),
+      }),
       annotations: { readOnlyHint: true, destructiveHint: false },
     },
     async ({ org_id }) =>
@@ -62,12 +63,12 @@ Args:
 Returns: Created organization JSON.
 
 Use when: "create a new tenant for ACME", "add organization example.com".`,
-      inputSchema: {
+      inputSchema: toolInput({
         name:     z.string().min(2).describe("Display name for the organization"),
         slug:     z.string().regex(/^[a-z0-9-]+$/).describe("URL slug (lowercase, alphanumeric + hyphens)"),
         domain:   z.string().optional().describe("Primary email domain, e.g. acme.com"),
-        logo_url: z.string().url().optional().describe("URL to the organization logo"),
-      },
+        logo_url: uri.optional().describe("URL to the organization logo"),
+      }),
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
     },
     async ({ name, slug, domain, logo_url }) =>
@@ -94,13 +95,13 @@ Args:
   - is_active (boolean, optional): Enable or disable the organization
 
 Returns: Updated organization JSON.`,
-      inputSchema: {
-        org_id:    z.string().uuid().describe("Organization UUID"),
+      inputSchema: toolInput({
+        org_id:    identifier.describe("Organization UUID"),
         name:      z.string().optional().describe("New display name"),
         domain:    z.string().optional().describe("New primary domain"),
-        logo_url:  z.string().url().optional().describe("New logo URL"),
+        logo_url:  uri.optional().describe("New logo URL"),
         is_active: z.boolean().optional().describe("Enable or disable the org"),
-      },
+      }),
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
     },
     async ({ org_id, ...updates }) =>

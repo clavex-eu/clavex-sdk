@@ -1,3 +1,4 @@
+import { toolInput, identifier } from "../inputs.js";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { getClient } from "../client.js";
@@ -25,9 +26,9 @@ Use when:
   "list SSF streams for org <id>"
   "which relying parties receive security events?"
   "mostra i canali di segnalazione eventi di sicurezza"`,
-      inputSchema: {
-        org_id: z.string().uuid().describe("Organization UUID"),
-      },
+      inputSchema: toolInput({
+        org_id: identifier.describe("Organization UUID"),
+      }),
       annotations: { readOnlyHint: true, destructiveHint: false },
     },
     async ({ org_id }) =>
@@ -60,10 +61,10 @@ Use when:
   "disable SSF stream <id>"
   "stop sending security events to <endpoint>"
   "pause event delivery for this relying party"`,
-      inputSchema: {
-        org_id:    z.string().uuid().describe("Organization UUID"),
-        stream_id: z.string().uuid().describe("SSF stream UUID to disable"),
-      },
+      inputSchema: toolInput({
+        org_id:    identifier.describe("Organization UUID"),
+        stream_id: identifier.describe("SSF stream UUID to disable"),
+      }),
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
     },
     async ({ org_id, stream_id }) =>

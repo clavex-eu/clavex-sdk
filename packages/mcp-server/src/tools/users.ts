@@ -1,3 +1,4 @@
+import { toolInput, identifier } from "../inputs.js";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { getClient } from "../client.js";
@@ -14,9 +15,9 @@ export function registerUserTools(server: McpServer): void {
 Returns a table with: id, email, first_name, last_name, is_active, created_at.
 
 Use when: "show users in org <id>", "list all accounts for acme", "who are the members?".`,
-      inputSchema: {
-        org_id: z.string().uuid().describe("Organization UUID"),
-      },
+      inputSchema: toolInput({
+        org_id: identifier.describe("Organization UUID"),
+      }),
       annotations: { readOnlyHint: true, destructiveHint: false },
     },
     async ({ org_id }) =>
@@ -38,10 +39,10 @@ Use when: "show users in org <id>", "list all accounts for acme", "who are the m
 Returns full user JSON including roles, groups, and metadata.
 
 Use when: "get user <id>", "show me alice's account details".`,
-      inputSchema: {
-        org_id:  z.string().uuid().describe("Organization UUID"),
-        user_id: z.string().uuid().describe("User UUID"),
-      },
+      inputSchema: toolInput({
+        org_id:  identifier.describe("Organization UUID"),
+        user_id: identifier.describe("User UUID"),
+      }),
       annotations: { readOnlyHint: true, destructiveHint: false },
     },
     async ({ org_id, user_id }) =>
@@ -71,14 +72,14 @@ Args:
 Returns: Created user JSON with the new user_id.
 
 Use when: "add user alice@example.com to org <id>", "create account for John Doe".`,
-      inputSchema: {
-        org_id:              z.string().uuid().describe("Organization UUID"),
+      inputSchema: toolInput({
+        org_id:              identifier.describe("Organization UUID"),
         email:               z.string().email().describe("User email address"),
         first_name:          z.string().describe("Given name"),
         last_name:           z.string().describe("Family name"),
         password:            z.string().optional().describe("Initial password (omit to trigger welcome email)"),
         send_welcome_email:  z.boolean().default(true).describe("Send welcome/activation email"),
-      },
+      }),
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
     },
     async ({ org_id, email, first_name, last_name, password, send_welcome_email }) =>
@@ -107,15 +108,15 @@ Args:
 Returns: Updated user JSON.
 
 Use when: "disable Alice's account", "change Bob's email", "rename user".`,
-      inputSchema: {
-        org_id:     z.string().uuid().describe("Organization UUID"),
-        user_id:    z.string().uuid().describe("User UUID"),
+      inputSchema: toolInput({
+        org_id:     identifier.describe("Organization UUID"),
+        user_id:    identifier.describe("User UUID"),
         email:      z.string().email().optional().describe("New email address"),
         first_name: z.string().optional().describe("New given name"),
         last_name:  z.string().optional().describe("New family name"),
         is_active:  z.boolean().optional().describe("Set to false to suspend the account"),
         password:   z.string().optional().describe("Force-set a new password"),
-      },
+      }),
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
     },
     async ({ org_id, user_id, ...updates }) =>
@@ -141,10 +142,10 @@ Use when: "disable Alice's account", "change Bob's email", "rename user".`,
 Consider using clavex_update_user with is_active=false to suspend without deleting.
 
 Use when: "delete user <id>", "remove Alice's account permanently".`,
-      inputSchema: {
-        org_id:  z.string().uuid().describe("Organization UUID"),
-        user_id: z.string().uuid().describe("User UUID to delete"),
-      },
+      inputSchema: toolInput({
+        org_id:  identifier.describe("Organization UUID"),
+        user_id: identifier.describe("User UUID to delete"),
+      }),
       annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true },
     },
     async ({ org_id, user_id }) =>
@@ -162,10 +163,10 @@ Use when: "delete user <id>", "remove Alice's account permanently".`,
       description: `Send a password reset email to a user.
 
 Use when: "send password reset to alice", "user locked out — send reset email".`,
-      inputSchema: {
-        org_id:  z.string().uuid().describe("Organization UUID"),
-        user_id: z.string().uuid().describe("User UUID"),
-      },
+      inputSchema: toolInput({
+        org_id:  identifier.describe("Organization UUID"),
+        user_id: identifier.describe("User UUID"),
+      }),
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
     },
     async ({ org_id, user_id }) =>
@@ -185,10 +186,10 @@ Use when: "send password reset to alice", "user locked out — send reset email"
       description: `List all roles assigned to a specific user.
 
 Use when: "what roles does Alice have?", "list permissions for user <id>".`,
-      inputSchema: {
-        org_id:  z.string().uuid().describe("Organization UUID"),
-        user_id: z.string().uuid().describe("User UUID"),
-      },
+      inputSchema: toolInput({
+        org_id:  identifier.describe("Organization UUID"),
+        user_id: identifier.describe("User UUID"),
+      }),
       annotations: { readOnlyHint: true, destructiveHint: false },
     },
     async ({ org_id, user_id }) =>

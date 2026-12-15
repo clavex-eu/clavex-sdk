@@ -1,3 +1,4 @@
+import { toolInput, identifier } from "../inputs.js";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { getClient } from "../client.js";
@@ -20,9 +21,9 @@ Use when:
   "chi ha richiesto accesso privilegiato?"
   "which JIT access requests need approval?"
   "list all open privileged access requests"`,
-      inputSchema: {
-        org_id: z.string().uuid().describe("Organization UUID"),
-      },
+      inputSchema: toolInput({
+        org_id: identifier.describe("Organization UUID"),
+      }),
       annotations: { readOnlyHint: true, destructiveHint: false },
     },
     async ({ org_id }) =>
@@ -69,8 +70,8 @@ Use when:
   "richiedi accesso privilegiato al database prod per 2 ore"
   "request 120-minute access to prod-db — hotfix deploy"
   "submit a PAM JIT request for the Kubernetes cluster"`,
-      inputSchema: {
-        org_id:           z.string().uuid().describe("Organization UUID"),
+      inputSchema: toolInput({
+        org_id:           identifier.describe("Organization UUID"),
         resource_name:    z.string().describe("Human-readable resource name, e.g. 'prod-db'"),
         resource_type:    z
           .enum(["database", "server", "kubernetes", "api", "generic"])
@@ -88,7 +89,7 @@ Use when:
           .max(480)
           .default(60)
           .describe("Requested access window in minutes (5–480, default 60)"),
-      },
+      }),
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
     },
     async ({ org_id, resource_name, resource_type, resource_id, justification, duration_minutes }) =>
@@ -141,12 +142,12 @@ Use when:
   "approve prod-db request for Alice — confirmed maintenance window"
   "deny PAM request — not an approved change window"
   "nega la richiesta di accesso privilegiato"`,
-      inputSchema: {
-        org_id:     z.string().uuid().describe("Organization UUID"),
-        request_id: z.string().uuid().describe("PAM access request UUID"),
+      inputSchema: toolInput({
+        org_id:     identifier.describe("Organization UUID"),
+        request_id: identifier.describe("PAM access request UUID"),
         decision:   z.enum(["approve", "deny"]).describe('"approve" = grant access, "deny" = reject'),
         note:       z.string().optional().describe("Optional note to the requester"),
-      },
+      }),
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
     },
     async ({ org_id, request_id, decision, note }) =>
@@ -183,9 +184,9 @@ Use when:
   "which credentials are in the PAM vault?"
   "quali credenziali ci sono nel vault?"
   "list SSH keys in the vault"`,
-      inputSchema: {
-        org_id: z.string().uuid().describe("Organization UUID"),
-      },
+      inputSchema: toolInput({
+        org_id: identifier.describe("Organization UUID"),
+      }),
       annotations: { readOnlyHint: true, destructiveHint: false },
     },
     async ({ org_id }) =>
@@ -237,22 +238,18 @@ Use when:
   "checkout prod-db password from vault"
   "ritira le credenziali SSH dalla vault"
   "get the API key for prod deployment — linked to request <id>"`,
-      inputSchema: {
-        org_id:            z.string().uuid().describe("Organization UUID"),
-        cred_id:           z
-          .string()
-          .uuid()
+      inputSchema: toolInput({
+        org_id:            identifier.describe("Organization UUID"),
+        cred_id:           identifier
           .describe("Vault credential UUID (use clavex_vault_list_credentials to find)"),
         reason:            z
           .string()
           .optional()
           .describe("Reason for checkout — recorded in the audit trail"),
-        access_request_id: z
-          .string()
-          .uuid()
+        access_request_id: identifier
           .optional()
           .describe("Approved PAM access request UUID (required when credential policy demands it)"),
-      },
+      }),
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
     },
     async ({ org_id, cred_id, reason, access_request_id }) =>

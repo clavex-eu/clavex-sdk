@@ -1,3 +1,4 @@
+import { toolInput, identifier } from "../inputs.js";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { getClient } from "../client.js";
@@ -28,10 +29,10 @@ Args:
   - anthropic_api_key: The key (sk-ant-...). Pass null or "" to remove the key.
 
 Use when: "configure Anthropic key for org <id>", "set AI key to sk-ant-..."`,
-      inputSchema: {
-        org_id:            z.string().uuid().describe("Organization UUID"),
+      inputSchema: toolInput({
+        org_id:            identifier.describe("Organization UUID"),
         anthropic_api_key: z.string().nullable().describe("Anthropic API key (sk-ant-...) — null to clear"),
-      },
+      }),
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
     },
     async ({ org_id, anthropic_api_key }) =>
@@ -67,10 +68,10 @@ Examples:
 Args:
   - org_id: Organization UUID
   - description: Natural language description of the access control requirement`,
-      inputSchema: {
-        org_id:      z.string().uuid().describe("Organization UUID"),
+      inputSchema: toolInput({
+        org_id:      identifier.describe("Organization UUID"),
         description: z.string().describe("Natural language description of the policy requirement"),
-      },
+      }),
       annotations: { readOnlyHint: true, destructiveHint: false },
     },
     async ({ org_id, description }) =>
@@ -106,10 +107,10 @@ Examples:
 Args:
   - org_id: Organization UUID
   - description: Natural language description of the access control structure`,
-      inputSchema: {
-        org_id:      z.string().uuid().describe("Organization UUID"),
+      inputSchema: toolInput({
+        org_id:      identifier.describe("Organization UUID"),
         description: z.string().describe("Natural language description of the authorization model"),
-      },
+      }),
       annotations: { readOnlyHint: true, destructiveHint: false },
     },
     async ({ org_id, description }) =>
@@ -142,10 +143,10 @@ Args:
   - signals: JSON object with risk signals, e.g.:
       { "risk_score": 85, "country": "RU", "new_country": true, "user_email": "alice@example.com",
         "ip": "185.22.1.1", "user_agent": "...", "is_tor": false, "abuseipdb_score": 67 }`,
-      inputSchema: {
-        org_id:  z.string().uuid().describe("Organization UUID"),
-        signals: z.record(z.unknown()).describe("Risk signals object from a login event"),
-      },
+      inputSchema: toolInput({
+        org_id:  identifier.describe("Organization UUID"),
+        signals: z.record(z.string(), z.unknown()).describe("Risk signals object from a login event"),
+      }),
       annotations: { readOnlyHint: true, destructiveHint: false },
     },
     async ({ org_id, signals }) =>
@@ -189,10 +190,10 @@ Examples:
 Args:
   - org_id: Organization UUID
   - query: Natural language question about the audit log`,
-      inputSchema: {
-        org_id: z.string().uuid().describe("Organization UUID"),
+      inputSchema: toolInput({
+        org_id: identifier.describe("Organization UUID"),
         query:  z.string().describe("Natural language audit question, e.g. 'show failed logins today'"),
-      },
+      }),
       annotations: { readOnlyHint: true, destructiveHint: false },
     },
     async ({ org_id, query }) =>
@@ -234,10 +235,10 @@ Args:
   - campaign_id: Access review campaign UUID (use clavex_list_access_reviews to find it)
 
 Returns: JSON array of suggestions with item_id, suggestion (keep/revoke), and reason.`,
-      inputSchema: {
-        org_id:      z.string().uuid().describe("Organization UUID"),
-        campaign_id: z.string().uuid().describe("Campaign UUID"),
-      },
+      inputSchema: toolInput({
+        org_id:      identifier.describe("Organization UUID"),
+        campaign_id: identifier.describe("Campaign UUID"),
+      }),
       annotations: { readOnlyHint: true, destructiveHint: false },
     },
     async ({ org_id, campaign_id }) =>
@@ -281,10 +282,10 @@ Examples:
 Args:
   - org_id: Organization UUID
   - description: Natural language description of the automation rule`,
-      inputSchema: {
-        org_id:      z.string().uuid().describe("Organization UUID"),
+      inputSchema: toolInput({
+        org_id:      identifier.describe("Organization UUID"),
         description: z.string().describe("Natural language description of the JML automation"),
-      },
+      }),
       annotations: { readOnlyHint: true, destructiveHint: false },
     },
     async ({ org_id, description }) =>
@@ -318,10 +319,10 @@ Requires an Anthropic API key — configure via clavex_ai_configure.
 Args:
   - org_id: Organization UUID
   - description: Description of the data processing activity to assess`,
-      inputSchema: {
-        org_id:      z.string().uuid().describe("Organization UUID"),
+      inputSchema: toolInput({
+        org_id:      identifier.describe("Organization UUID"),
         description: z.string().describe("Description of the data processing activity (who, what, why, how)"),
-      },
+      }),
       annotations: { readOnlyHint: true, destructiveHint: false },
     },
     async ({ org_id, description }) =>
@@ -373,13 +374,13 @@ Args:
   - context: Where the error occurred (e.g. "PAR endpoint", "refresh token exchange", "FAPI 2.0")
   - description: Optional raw error_description string from the server response
   - lang: Optional BCP-47 language code for the response`,
-      inputSchema: {
-        org_id:      z.string().uuid().describe("Organization UUID"),
+      inputSchema: toolInput({
+        org_id:      identifier.describe("Organization UUID"),
         code:        z.string().describe("OAuth2/OIDC error code, e.g. invalid_request"),
         context:     z.string().optional().describe("Context where the error occurred, e.g. 'PAR endpoint'"),
         description: z.string().optional().describe("Raw error_description string from the response"),
         lang:        z.string().optional().describe("Response language BCP-47 code, e.g. it, fr, de"),
-      },
+      }),
       annotations: { readOnlyHint: true, destructiveHint: false },
     },
     async ({ org_id, code, context, description, lang }) =>
@@ -443,12 +444,12 @@ Args:
   - query: Natural language compliance question
   - context: Optional extra context (approved users, production resource names, policies)
   - lang: Optional BCP-47 language code for the interpretation`,
-      inputSchema: {
-        org_id:  z.string().uuid().describe("Organization UUID"),
+      inputSchema: toolInput({
+        org_id:  identifier.describe("Organization UUID"),
         query:   z.string().describe("Natural language compliance question about the audit log"),
         context: z.string().optional().describe("Additional context: approved users, resource names, etc."),
         lang:    z.string().optional().describe("Response language BCP-47 code, e.g. it, fr, de"),
-      },
+      }),
       annotations: { readOnlyHint: true, destructiveHint: false },
     },
     async ({ org_id, query, context, lang }) =>
@@ -530,11 +531,11 @@ Args:
 
 Returns: { dcql_query: { credentials: [...], credential_sets?: [...] } } ready to use in an OID4VP request.
 Use clavex_create_presentation_session or PATCH /oid4vci/configs/:config_id to attach it to a flow.`,
-      inputSchema: {
-        org_id:      z.string().uuid().describe("Organization UUID"),
+      inputSchema: toolInput({
+        org_id:      identifier.describe("Organization UUID"),
         description: z.string().describe("Natural language description of what to verify, e.g. 'patente italiana valida con età > 21'"),
         lang:        z.string().optional().describe("Optional BCP-47 language code for explanation messages, e.g. it, en, fr"),
-      },
+      }),
       annotations: { readOnlyHint: true, destructiveHint: false },
     },
     async ({ org_id, description, lang }) =>

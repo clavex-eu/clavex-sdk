@@ -1,3 +1,4 @@
+import { toolInput, identifier } from "../inputs.js";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { getClient } from "../client.js";
@@ -20,9 +21,9 @@ Use when:
   "show pending CIBA requests for org <id>"
   "which users have pending backchannel auth requests?"
   "approva la richiesta CIBA per Mario Rossi"  ← first call this to get the auth_req_id`,
-      inputSchema: {
-        org_id: z.string().uuid().describe("Organization UUID"),
-      },
+      inputSchema: toolInput({
+        org_id: identifier.describe("Organization UUID"),
+      }),
       annotations: { readOnlyHint: true, destructiveHint: false },
     },
     async ({ org_id }) =>
@@ -56,11 +57,11 @@ Use when:
   "approva la richiesta CIBA per Mario Rossi" (after finding auth_req_id via list_pending)
   "approve CIBA request <auth_req_id> for user <user_id>"
   "confirm backchannel authentication"`,
-      inputSchema: {
-        org_id:      z.string().uuid().describe("Organization UUID"),
+      inputSchema: toolInput({
+        org_id:      identifier.describe("Organization UUID"),
         auth_req_id: z.string().describe("CIBA auth_req_id to approve"),
-        user_id:     z.string().uuid().describe("UUID of the user whose identity is confirmed"),
-      },
+        user_id:     identifier.describe("UUID of the user whose identity is confirmed"),
+      }),
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
     },
     async ({ org_id, auth_req_id, user_id }) =>
@@ -92,10 +93,10 @@ Use when:
   "nega la richiesta CIBA <auth_req_id>"
   "deny CIBA request — the user did not initiate this"
   "reject backchannel auth for suspicious request"`,
-      inputSchema: {
-        org_id:      z.string().uuid().describe("Organization UUID"),
+      inputSchema: toolInput({
+        org_id:      identifier.describe("Organization UUID"),
         auth_req_id: z.string().describe("CIBA auth_req_id to deny"),
-      },
+      }),
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
     },
     async ({ org_id, auth_req_id }) =>

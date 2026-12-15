@@ -1,3 +1,4 @@
+import { toolInput, identifier } from "../inputs.js";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { getClient } from "../client.js";
@@ -26,9 +27,9 @@ Use when:
   "show access review campaigns for org <id>"
   "what reviews are currently active?"
   "mostrami le campagne di access review"`,
-      inputSchema: {
-        org_id: z.string().uuid().describe("Organization UUID"),
-      },
+      inputSchema: toolInput({
+        org_id: identifier.describe("Organization UUID"),
+      }),
       annotations: { readOnlyHint: true, destructiveHint: false },
     },
     async ({ org_id }) =>
@@ -66,13 +67,13 @@ Use when:
   "create a quarterly access review for org <id> starting June 1"
   "lancia la campagna di access review trimestrale"
   "schedule annual certification"`,
-      inputSchema: {
-        org_id:      z.string().uuid().describe("Organization UUID"),
+      inputSchema: toolInput({
+        org_id:      identifier.describe("Organization UUID"),
         name:        z.string().describe("Campaign name, e.g. 'Q2 2026 Quarterly Review'"),
         starts_at:   z.string().describe("ISO 8601 start datetime, e.g. '2026-06-01T00:00:00Z'"),
         ends_at:     z.string().describe("ISO 8601 end/deadline datetime"),
         description: z.string().optional().describe("Optional description of this review's scope"),
-      },
+      }),
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
     },
     async ({ org_id, name, starts_at, ends_at, description }) =>
@@ -110,10 +111,10 @@ Use when:
   "lancia la campagna di access review trimestrale"
   "launch access review <campaign_id> now"
   "activate the pending access certification"`,
-      inputSchema: {
-        org_id:      z.string().uuid().describe("Organization UUID"),
-        campaign_id: z.string().uuid().describe("Campaign UUID to launch"),
-      },
+      inputSchema: toolInput({
+        org_id:      identifier.describe("Organization UUID"),
+        campaign_id: identifier.describe("Campaign UUID to launch"),
+      }),
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
     },
     async ({ org_id, campaign_id }) =>
@@ -145,10 +146,10 @@ Use when:
   "show items for campaign <id>"
   "how many reviews are still pending?"
   "quali utenti sono in attesa di revisione?"`,
-      inputSchema: {
-        org_id:      z.string().uuid().describe("Organization UUID"),
-        campaign_id: z.string().uuid().describe("Campaign UUID"),
-      },
+      inputSchema: toolInput({
+        org_id:      identifier.describe("Organization UUID"),
+        campaign_id: identifier.describe("Campaign UUID"),
+      }),
       annotations: { readOnlyHint: true, destructiveHint: false },
     },
     async ({ org_id, campaign_id }) =>
