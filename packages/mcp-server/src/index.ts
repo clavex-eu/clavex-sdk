@@ -40,7 +40,7 @@ import { registerDeveloperTools }    from "./tools/developer.js";
 
 const server = new McpServer({
   name: "clavex-mcp-server",
-  version: "1.2.0",
+  version: "1.0.1",
 });
 
 // Register all tool domains
