@@ -22,7 +22,6 @@ jobs:
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
         with:
           node-version: '24.14.1'
-          registry-url: 'https://registry.npmjs.org/'
           package-manager-cache: false
       - name: Verify the approved archive without running package scripts
         env:
@@ -39,10 +38,8 @@ jobs:
             npm install -g npm@11.11.0 --ignore-scripts --no-audit --no-fund
           fi
           test "$(npm --version)" = 11.11.0
-      - name: Publish only the exact archive using the established package publisher
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+      - name: Publish only the exact archive via npm trusted publishing
         run: |
           set -euo pipefail
           echo 'ff8b2902693d71926e5f6857665dcc475fe1d128c1c792ff6aa63cf836ddee8a  create-clavex-app-0.2.0.tgz' | sha256sum -c -
-          npm publish ./create-clavex-app-0.2.0.tgz --access public --tag latest --provenance=false --ignore-scripts --registry=https://registry.npmjs.org/
+          env -u NODE_AUTH_TOKEN -u NPM_TOKEN npm publish ./create-clavex-app-0.2.0.tgz --access public --tag latest --provenance=false --ignore-scripts --registry=https://registry.npmjs.org/
