@@ -1,235 +1,45 @@
-# Publishes a single npm package when a tag like `@clavex/sdk@1.2.3` or
-# `create-clavex-app@1.2.3` is pushed.
-#
-# Requires the `NPM_TOKEN` repository secret (an npm automation token for the
-# @clavex org / packages).
-name: release-npm
-
+name: Publish qualified create-clavex-app 0.2.0
 on:
   workflow_dispatch:
     inputs:
-      ga_package:
-        description: Frozen Clavex 3.0 package to publish via OIDC
+      expected_head:
+        description: Reviewed signing job revision
         required: true
-        type: choice
-        options:
-          - '@clavex/sdk@2.0.0'
-          - '@clavex/react@1.1.1'
-      verify_only:
-        description: Verify an already published immutable package without publishing again
-        required: false
-        type: boolean
-        default: false
-  push:
-    tags:
-      # name@x.y.z (unscoped, e.g. create-clavex-app@1.0.0)
-      - '*@*.*.*'
-      # @scope/name@x.y.z — needs the extra segment because a glob '*' does
-      # not cross the '/' in a tag like @clavex/sdk@1.0.0
-      - '*/*@*.*.*'
-
+        type: string
+      archive:
+        description: Base64 of the public, prequalified npm tarball
+        required: true
+        type: string
 permissions:
   contents: read
-  id-token: write # for npm provenance
-
+  id-token: write
 jobs:
   publish:
-    # This version is published from a prequalified archive. Never rebuild it from a tag.
-    if: github.event_name != 'workflow_dispatch' && github.ref_name != 'create-clavex-app@0.2.0'
+    if: github.repository == 'clavex-eu/clavex-sdk' && github.ref == 'refs/heads/release/create-clavex-app-0.2.0-qualified' && github.sha == inputs.expected_head && github.actor == 'fcraviolatti'
     runs-on: ubuntu-latest
+    timeout-minutes: 8
     steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
         with:
-          node-version: 24.14.1
-          cache: npm
-          registry-url: 'https://registry.npmjs.org'
-
-      - run: npm install --global npm@11.11.0
-
-      - run: npm ci
-
-
-      - name: Resolve package directory from tag
-        id: pkg
+          node-version: '24.14.1'
+          package-manager-cache: false
+      - name: Verify the approved archive without running package scripts
+        env:
+          ARCHIVE: ${{ inputs.archive }}
         run: |
-          tag="${GITHUB_REF_NAME}"
-          name="${tag%@*}"           # strip trailing @version
-          dir=$(node -e "
-            const {execSync}=require('child_process');
-            const ws=JSON.parse(execSync('npm query .workspace',{encoding:'utf8'}));
-            const m=ws.find(p=>p.name==='$name');
-            if(!m){console.error('no workspace named $name');process.exit(1);}
-            console.log(m.location);
-          ")
-          echo "dir=$dir" >> "$GITHUB_OUTPUT"
-          echo "Publishing $name from $dir"
-
-      - name: Build selected GA package or preserve the other package build
-        shell: bash
-        run: |
-          if [[ "$GITHUB_REF_NAME" == '@clavex/sdk@2.0.0' || "$GITHUB_REF_NAME" == '@clavex/react@1.1.1' ]]; then
-            npm run build --workspace "${GITHUB_REF_NAME%@*}"
-          else
-            npm run build
+          set -euo pipefail
+          printf %s "$ARCHIVE" | base64 -d > create-clavex-app-0.2.0.tgz
+          echo 'ff8b2902693d71926e5f6857665dcc475fe1d128c1c792ff6aa63cf836ddee8a  create-clavex-app-0.2.0.tgz' | sha256sum -c -
+          tar -xOf create-clavex-app-0.2.0.tgz package/package.json | jq -e '.name=="create-clavex-app" and .version=="0.2.0" and .license=="Apache-2.0"'
+          echo 'Qualified prebuilt artifact. No hosted build or build provenance.'
+          echo 'Source cd3c3aba9c6c4fbee7a9b22e8c120266748f5ce0'
+          sha256sum create-clavex-app-0.2.0.tgz
+          if [ "$(npm --version)" != 11.11.0 ]; then
+            npm install -g npm@11.11.0 --ignore-scripts --no-audit --no-fund
           fi
-
-      - name: Verify the exact selected GA archive and license
-        id: ga
-        if: github.ref_name == '@clavex/sdk@2.0.0' || github.ref_name == '@clavex/react@1.1.1'
-        shell: bash
-        run: |
-          mkdir -p "$RUNNER_TEMP/clavex-ga-pack"
-          npm pack --workspace "${GITHUB_REF_NAME%@*}" --pack-destination "$RUNNER_TEMP/clavex-ga-pack" --json > "$RUNNER_TEMP/clavex-ga-pack/pack.json"
-          node --input-type=module <<'JS'
-          import fs from 'node:fs';
-          import path from 'node:path';
-          import crypto from 'node:crypto';
-          import {execFileSync} from 'node:child_process';
-          const expected=JSON.parse(fs.readFileSync('release/3.0.0-packages.json'))[process.env.GITHUB_REF_NAME];
-          if (!expected) throw new Error('Unapproved GA tag');
-          const dir=path.join(process.env.RUNNER_TEMP,'clavex-ga-pack');
-          const pack=JSON.parse(fs.readFileSync(path.join(dir,'pack.json')));
-          if (pack.length!==1 || pack[0].name!==expected.name || pack[0].version!==expected.version || pack[0].filename!==expected.filename) throw new Error('Package/tag mismatch');
-          const archive=path.join(dir,expected.filename);
-          if (crypto.createHash('sha256').update(fs.readFileSync(archive)).digest('hex')!==expected.sha256) throw new Error('Artifact differs from reviewed bytes; stop publication');
-          execFileSync('python3',['scripts/check_npm_package_license.py',archive,'--spdx','Apache-2.0','--license-text','LICENSE'],{stdio:'inherit'});
-          fs.appendFileSync(process.env.GITHUB_OUTPUT,`archive=${archive}\n`);
-          JS
-
-      - name: Publish verified GA archive with npm provenance
-        if: steps.ga.outputs.archive != ''
-        run: npm publish "$GA_ARCHIVE" --provenance --access public
-        env:
-          GA_ARCHIVE: ${{ steps.ga.outputs.archive }}
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-
-      - name: Verify registry integrity after GA publication
-        if: steps.ga.outputs.archive != ''
-        shell: bash
-        run: |
-          npm view "$GITHUB_REF_NAME" dist.integrity --json > "$RUNNER_TEMP/clavex-ga-pack/registry.json"
-          node --input-type=module <<'JS'
-          import fs from 'node:fs';
-          const expected=JSON.parse(fs.readFileSync('release/3.0.0-packages.json'))[process.env.GITHUB_REF_NAME];
-          const actual=JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP+'/clavex-ga-pack/registry.json'));
-          if (actual!==expected.integrity) throw new Error('Published archive integrity mismatch');
-          JS
-
-      - name: Remove task-owned GA package staging
-        if: always() && (github.ref_name == '@clavex/sdk@2.0.0' || github.ref_name == '@clavex/react@1.1.1')
-        run: rm -rf "$RUNNER_TEMP/clavex-ga-pack"
-
-      - name: Publish other existing packages
-        if: steps.ga.outputs.archive == ''
-        working-directory: ${{ steps.pkg.outputs.dir }}
-        run: npm publish --provenance --access public
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-
-  publish-ga-oidc:
-    if: github.event_name == 'workflow_dispatch' && github.repository == 'clavex-eu/clavex-sdk'
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      id-token: write
-    env:
-      RELEASE_TAG: ${{ inputs.ga_package }}
-      RELEASE_SOURCE: b55ac652bd3bca8cee4df24fb0937b92cf0ce498
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-        with:
-          ref: b55ac652bd3bca8cee4df24fb0937b92cf0ce498
-          fetch-depth: 0
-          persist-credentials: false
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
-        with:
-          node-version: 24.14.1
-          registry-url: https://registry.npmjs.org
-      - if: ${{ !inputs.verify_only }}
-        run: npm install --global npm@11.11.0
-      - name: Verify the immutable source and existing release tag
-        shell: bash
+          test "$(npm --version)" = 11.11.0
+      - name: Publish only the exact archive via npm trusted publishing
         run: |
           set -euo pipefail
-          case "$RELEASE_TAG" in
-            '@clavex/sdk@2.0.0'|'@clavex/react@1.1.1') ;;
-            *) exit 1 ;;
-          esac
-          test "$(git rev-parse HEAD)" = "$RELEASE_SOURCE"
-          test "$(git rev-parse "$RELEASE_TAG^{}")" = "$RELEASE_SOURCE"
-      - if: ${{ !inputs.verify_only }}
-        run: npm ci
-      - name: Reproduce only the selected approved package
-        if: ${{ !inputs.verify_only }}
-        run: npm run build --workspace "${RELEASE_TAG%@*}"
-      - name: Enforce frozen archive and license
-        if: ${{ !inputs.verify_only }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          mkdir -p "$RUNNER_TEMP/clavex-ga-oidc"
-          npm pack --workspace "${RELEASE_TAG%@*}" --pack-destination "$RUNNER_TEMP/clavex-ga-oidc" --json > "$RUNNER_TEMP/clavex-ga-oidc/pack.json"
-          node --input-type=module <<'JS'
-          import fs from 'node:fs';
-          import path from 'node:path';
-          import crypto from 'node:crypto';
-          import {execFileSync} from 'node:child_process';
-          const expected=JSON.parse(fs.readFileSync('release/3.0.0-packages.json'))[process.env.RELEASE_TAG];
-          if (!expected) throw new Error('Unapproved package');
-          const dir=path.join(process.env.RUNNER_TEMP,'clavex-ga-oidc');
-          const pack=JSON.parse(fs.readFileSync(path.join(dir,'pack.json')));
-          if(pack.length!==1 || pack[0].name!==expected.name || pack[0].version!==expected.version || pack[0].filename!==expected.filename) throw new Error('Package mismatch');
-          const archive=path.join(dir,expected.filename);
-          if(crypto.createHash('sha256').update(fs.readFileSync(archive)).digest('hex')!==expected.sha256) throw new Error('Frozen archive mismatch');
-          execFileSync('python3',['scripts/check_npm_package_license.py',archive,'--spdx','Apache-2.0','--license-text','LICENSE'],{stdio:'inherit'});
-          fs.appendFileSync(process.env.GITHUB_ENV,`GA_ARCHIVE=${archive}\n`);
-          JS
-      - name: Publish with Trusted Publishing only
-        if: ${{ !inputs.verify_only }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          test -n "$ACTIONS_ID_TOKEN_REQUEST_URL"
-          test -n "$ACTIONS_ID_TOKEN_REQUEST_TOKEN"
-          export NPM_CONFIG_USERCONFIG="$RUNNER_TEMP/clavex-ga-oidc/npmrc"
-          export NPM_CONFIG_GLOBALCONFIG=/dev/null
-          printf 'registry=https://registry.npmjs.org/\n' > "$NPM_CONFIG_USERCONFIG"
-          env -u NODE_AUTH_TOKEN -u NPM_TOKEN npm publish "$GA_ARCHIVE" --provenance --access public
-      - name: Verify anonymous registry availability, integrity and exact bytes
-        shell: bash
-        run: |
-          node --input-type=module <<'JS'
-          import fs from 'node:fs';
-          import crypto from 'node:crypto';
-          const expected=JSON.parse(fs.readFileSync('release/3.0.0-packages.json'))[process.env.RELEASE_TAG];
-          if (!expected) throw new Error('Unapproved package');
-          const delay=()=>new Promise(r=>setTimeout(r,5000));
-          let metadata;
-          for(let n=0;n<60;n++){
-            const url=`https://registry.npmjs.org/${expected.name}/${expected.version}?publication=${Date.now()}`;
-            const response=await fetch(url,{headers:{'Cache-Control':'no-cache'}});
-            if(response.status===404){await delay();continue;}
-            if(!response.ok) throw new Error(`Registry HTTP ${response.status}`);
-            metadata=await response.json();
-            if(metadata.dist?.attestations?.url) break;
-            metadata=undefined; await delay();
-          }
-          if(!metadata || metadata.dist.integrity!==expected.integrity) throw new Error('Registry metadata/integrity unavailable or mismatched');
-          const uri=new URL(metadata.dist.tarball);
-          if(uri.protocol!=='https:' || uri.hostname!=='registry.npmjs.org') throw new Error('Unexpected artifact host');
-          let archive;
-          for(let n=0;n<60;n++){
-            const response=await fetch(uri,{headers:{'Cache-Control':'no-cache'}});
-            if(response.status===404){await delay();continue;}
-            if(!response.ok) throw new Error(`Tarball HTTP ${response.status}`);
-            archive=Buffer.from(await response.arrayBuffer()); break;
-          }
-          if(!archive || crypto.createHash('sha256').update(archive).digest('hex')!==expected.sha256) throw new Error('Public archive mismatch');
-          if('sha512-'+crypto.createHash('sha512').update(archive).digest('base64')!==expected.integrity) throw new Error('Public archive integrity mismatch');
-          console.log(`Verified ${expected.name}@${expected.version}: ${expected.sha256}`);
-          JS
-      - name: Remove task-owned runner package staging
-        if: always()
-        run: rm -rf "$RUNNER_TEMP/clavex-ga-oidc"
+          echo 'ff8b2902693d71926e5f6857665dcc475fe1d128c1c792ff6aa63cf836ddee8a  create-clavex-app-0.2.0.tgz' | sha256sum -c -
+          env -u NODE_AUTH_TOKEN -u NPM_TOKEN npm publish ./create-clavex-app-0.2.0.tgz --access public --tag latest --provenance=false --ignore-scripts --registry=https://registry.npmjs.org/
