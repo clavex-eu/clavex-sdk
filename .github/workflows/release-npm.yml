@@ -34,7 +34,8 @@ permissions:
 
 jobs:
   publish:
-    if: github.event_name != 'workflow_dispatch'
+    # This version is published from a prequalified archive. Never rebuild it from a tag.
+    if: github.event_name != 'workflow_dispatch' && github.ref_name != 'create-clavex-app@0.2.0'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

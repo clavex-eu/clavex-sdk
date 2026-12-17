@@ -5,7 +5,7 @@
  * Flow:
  *   1. Prompt: app name + framework
  *   2. Prompt: Clavex URL + org slug + org ID + admin token
- *   3. Call POST /api/v1/organizations/:org_id/quick-register
+ *   3. Register a public SPA client or use quick-register for Next.js
  *   4. Scaffold project from embedded template
  *   5. Write .env.local with client credentials
  *   6. Print "npm install && npm run dev"
@@ -13,8 +13,8 @@
 import { input, select, password } from "@inquirer/prompts";
 import chalk from "chalk";
 import ora from "ora";
-import { existsSync, mkdirSync, writeFileSync, chmodSync } from "fs";
-import { join } from "path";
+import { existsSync, mkdirSync, writeFileSync } from "fs";
+import { join, dirname } from "path";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -156,30 +156,33 @@ export default function CallbackPage() {
 }
 `;
 
-const VITE_MAIN = `import React from "react";
-import ReactDOM from "react-dom/client";
+const VITE_MAIN = `import ReactDOM from "react-dom/client";
 import { ClavexProvider } from "@clavex/react";
 import "@clavex/ui/styles.css";
-import App from "./App.js";
+import App from "./App";
 
-// issuer and clientId are read from VITE_CLAVEX_URL / VITE_CLAVEX_CLIENT_ID
+// The provider consumes the PKCE callback on mount. Mount it once.
 ReactDOM.createRoot(document.getElementById("root")!).render(
-  <React.StrictMode>
-    <ClavexProvider>
-      <App />
-    </ClavexProvider>
-  </React.StrictMode>,
+  <ClavexProvider
+    issuer={import.meta.env.VITE_CLAVEX_URL}
+    clientId={import.meta.env.VITE_CLAVEX_CLIENT_ID}
+    redirectUri={window.location.origin + "/callback"}
+    postLogoutRedirectUri={import.meta.env.VITE_CLAVEX_URL.replace(/\\/$/, "") + "/account/login"}
+    onRedirectCallback={() => window.history.replaceState(null, "", "/")}
+  >
+    <App />
+  </ClavexProvider>,
 );
 `;
 
 const VITE_APP = `import { useUser, useSignIn, useSignOut } from "@clavex/react";
 
 export default function App() {
-  const { user, isSignedIn, isLoading } = useUser();
+  const { user, isSignedIn, isLoaded } = useUser();
   const { signIn } = useSignIn();
   const { signOut } = useSignOut();
 
-  if (isLoading) return <p>Loading…</p>;
+  if (!isLoaded) return <p>Loading…</p>;
 
   return (
     <main style={{ padding: "2rem", fontFamily: "sans-serif" }}>
@@ -197,30 +200,11 @@ export default function App() {
 }
 `;
 
-const VITE_CALLBACK = `import { useEffect } from "react";
-import { useHandleRedirectCallback } from "@clavex/react";
-
-export default function Callback() {
-  const { handleRedirectCallback } = useHandleRedirectCallback();
-
-  useEffect(() => {
-    handleRedirectCallback()
-      .then((appState) => {
-        window.history.replaceState({}, "", "/");
-        window.location.href = (appState as { returnTo?: string } | undefined)?.returnTo ?? "/";
-      })
-      .catch(() => { window.location.href = "/"; });
-  }, []);
-
-  return <p>Completing sign in…</p>;
-}
-`;
-
 // ── Scaffolding ───────────────────────────────────────────────────────────────
 
 function write(dir: string, rel: string, content: string): void {
   const abs = join(dir, rel);
-  const parent = abs.substring(0, abs.lastIndexOf("/"));
+  const parent = dirname(abs);
   if (parent !== dir) mkdirSync(parent, { recursive: true });
   writeFileSync(abs, content, "utf8");
 }
@@ -284,7 +268,7 @@ function scaffoldViteReact(dir: string, v: ProjectVars): void {
 
   write(dir, "src/main.tsx", VITE_MAIN);
   write(dir, "src/App.tsx", VITE_APP);
-  write(dir, "src/Callback.tsx", VITE_CALLBACK);
+  write(dir, ".gitignore", ".certs/\n.env.local\nnode_modules/\ndist/\n");
   write(dir, "index.html", `<!doctype html>
 <html lang="en">
   <head>
@@ -298,10 +282,22 @@ function scaffoldViteReact(dir: string, v: ProjectVars): void {
   </body>
 </html>
 `);
-  write(dir, "vite.config.ts", `import { defineConfig } from "vite";
+  write(dir, "vite.config.ts", `import { readFileSync } from "node:fs";
+import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 
-export default defineConfig({ plugins: [react()] });
+export default defineConfig(({ command }) => {
+  if (command === "build") return { plugins: [react()] };
+  // Match the exact registered redirect and Clavex form-action policy.
+  const local = {
+    host: "localhost", port: 3000, strictPort: true,
+    https: {
+      cert: readFileSync(".certs/localhost.pem"),
+      key: readFileSync(".certs/localhost-key.pem"),
+    },
+  };
+  return { plugins: [react()], server: local, preview: local };
+});
 `);
   write(dir, ".env.local", envLocal("vite", issuer, clientId, v.creds.clientSecret));
   write(dir, "package.json", JSON.stringify({
@@ -309,23 +305,25 @@ export default defineConfig({ plugins: [react()] });
     version: "0.1.0",
     private: true,
     type: "module",
+    engines: { node: "^22.12.0 || ^24.0.0 || ^26.0.0" },
     scripts: { dev: "vite", build: "tsc && vite build", preview: "vite preview" },
     dependencies: {
       react: "^18.0.0",
       "react-dom": "^18.0.0",
-      "@clavex/react": "latest",
-      "@clavex/ui": "latest",
+      "@clavex/react": "1.1.1",
+      "@clavex/ui": "0.1.0",
     },
     devDependencies: {
-      "@vitejs/plugin-react": "^4.0.0",
+      "@vitejs/plugin-react": "6.3.1",
+      "@types/node": "^22.12.0",
       typescript: "^5.0.0",
       "@types/react": "^18",
       "@types/react-dom": "^18",
-      vite: "^5.0.0",
+      vite: "~8.3.8",
     },
   }, null, 2));
   write(dir, "tsconfig.json", JSON.stringify({
-    compilerOptions: { target: "ES2020", lib: ["ES2020", "DOM", "DOM.Iterable"], module: "ESNext", skipLibCheck: true, moduleResolution: "bundler", allowImportingTsExtensions: true, resolveJsonModule: true, isolatedModules: true, noEmit: true, jsx: "react-jsx", strict: true, noUnusedLocals: true, noUnusedParameters: true, noFallthroughCasesInSwitch: true },
+    compilerOptions: { types: ["vite/client"], target: "ES2020", lib: ["ES2020", "DOM", "DOM.Iterable"], module: "ESNext", skipLibCheck: true, moduleResolution: "bundler", allowImportingTsExtensions: true, resolveJsonModule: true, isolatedModules: true, noEmit: true, jsx: "react-jsx", strict: true, noUnusedLocals: true, noUnusedParameters: true, noFallthroughCasesInSwitch: true },
     include: ["src"],
     references: [{ path: "./tsconfig.node.json" }],
   }, null, 2));
@@ -350,13 +348,22 @@ function envLocal(type: "nextjs" | "vite", issuer: string, clientId: string, cli
     `# Clavex — auto-generated by create-clavex-app`,
     `VITE_CLAVEX_URL=${issuer}`,
     `VITE_CLAVEX_CLIENT_ID=${clientId}`,
-    `# Keep this secret — never expose to the browser`,
-    `# CLAVEX_CLIENT_SECRET=${clientSecret}  # use only in server-side code`,
     "",
   ].join("\n");
 }
 
 // ── Main ──────────────────────────────────────────────────────────────────────
+
+function validateEndpoint(value: string): true | string {
+  try {
+    const url = new URL(value);
+    const local = ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
+    if (!url.username && !url.password && !url.search && !url.hash &&
+        (url.protocol === "https:" || (local && url.protocol === "http:")) &&
+        !/[\s$#]/.test(value)) return true;
+  } catch { /* prompt again */ }
+  return "Enter an HTTPS URL without credentials, query or fragment (HTTP only for loopback development)";
+}
 
 async function main(): Promise<void> {
   console.log();
@@ -380,6 +387,21 @@ async function main(): Promise<void> {
     ],
   });
 
+  const spa = framework === "vite-react";
+  if (spa && !/^[a-z0-9][a-z0-9._-]{0,119}$/.test(appName)) {
+    throw new Error("Use a lowercase project name with letters, digits, dots, underscores or hyphens.");
+  }
+  const dir = join(process.cwd(), appName);
+  if (existsSync(dir)) {
+    throw new Error("Project directory already exists. Choose a new name.");
+  }
+  if (spa) {
+    const [major, minor] = process.versions.node.split(".").map(Number);
+    if (!((major === 22 && minor >= 12) || major === 24 || major === 26)) {
+      throw new Error("Vite + React requires Node 22.12+ (22.x), 24.x or 26.x LTS.");
+    }
+  }
+
   // ── Step 2: Clavex connection ─────────────────────────────────────────────
 
   console.log();
@@ -389,10 +411,16 @@ async function main(): Promise<void> {
     message: "Clavex base URL",
     default: "https://id.example.com",
     validate: (v) => {
+      if (spa) return validateEndpoint(v);
       try { new URL(v); return true; } catch { return "Enter a valid URL (e.g. https://id.example.com)"; }
     },
     transformer: (v) => v.replace(/\/$/, ""),
   });
+
+  const issuer = spa ? await input({
+    message: "Exact tenant OIDC issuer URL",
+    validate: (v) => v.startsWith("https://") ? validateEndpoint(v) : "Clavex RP logout requires an HTTPS issuer",
+  }) : "";
 
   const orgId = await input({
     message: "Org ID (UUID)",
@@ -412,7 +440,7 @@ async function main(): Promise<void> {
 
   // ── Step 3: Register OIDC client ──────────────────────────────────────────
 
-  const appUrl = "http://localhost:3000";
+  const appUrl = spa ? "https://localhost:3000" : "http://localhost:3000";
   const spinner = ora("Registering OIDC client with Clavex…").start();
 
   let creds: Credentials;
@@ -420,14 +448,21 @@ async function main(): Promise<void> {
   try {
     const baseUrl = clavexUrl.replace(/\/$/, "");
     const res = await fetch(
-      `${baseUrl}/api/v1/organizations/${orgId}/quick-register`,
+      `${baseUrl}/api/v1/organizations/${orgId}/${spa ? "clients" : "quick-register"}`,
       {
         method: "POST",
+        redirect: "error",
         headers: {
           "Content-Type": "application/json",
-          Authorization: `Bearer ${adminToken.trim()}`,
+          ...(adminToken.trim().startsWith("clv_")
+            ? { "X-API-Key": adminToken.trim() }
+            : { Authorization: `Bearer ${adminToken.trim()}` }),
         },
-        body: JSON.stringify({ app_url: appUrl, app_name: appName }),
+        body: JSON.stringify(spa ? {
+          name: appName, is_public: true,
+          redirect_uris: [appUrl + "/callback"], post_logout_redirect_uris: [issuer.replace(/\/$/, "") + "/account/login"],
+          grant_types: ["authorization_code"], response_types: ["code"],
+        } : { app_url: appUrl, app_name: appName }),
       },
     );
 
@@ -437,13 +472,17 @@ async function main(): Promise<void> {
       process.exit(1);
     }
 
-    const data = (await res.json()) as {
-      client_id: string;
-      client_secret: string;
-      issuer: string;
-    };
-
-    creds = { clientId: data.client_id, clientSecret: data.client_secret, issuer: data.issuer };
+    if (spa) {
+      const data = await res.json() as { client?: { client_id?: string }; client_secret?: unknown };
+      const id = data.client?.client_id;
+      if (!id || !/^[a-zA-Z0-9_-]+$/.test(id) || data.client_secret != null) {
+        throw new Error("Expected a public client registration without a secret");
+      }
+      creds = { clientId: id, clientSecret: "", issuer };
+    } else {
+      const data = await res.json() as { client_id: string; client_secret: string; issuer: string };
+      creds = { clientId: data.client_id, clientSecret: data.client_secret, issuer: data.issuer };
+    }
     spinner.succeed(`OIDC client registered  ${chalk.dim(`client_id=${creds.clientId}`)}`);
   } catch (err) {
     spinner.fail(`Network error: ${String(err)}`);
@@ -451,12 +490,6 @@ async function main(): Promise<void> {
   }
 
   // ── Step 4: Scaffold project ──────────────────────────────────────────────
-
-  const dir = join(process.cwd(), appName);
-  if (existsSync(dir)) {
-    console.error(chalk.red(`\n  Directory "${appName}" already exists. Choose a different name or remove it first.`));
-    process.exit(1);
-  }
 
   const scaffoldSpinner = ora("Scaffolding project…").start();
   mkdirSync(dir, { recursive: true });
@@ -478,6 +511,11 @@ async function main(): Promise<void> {
   console.log();
   console.log(chalk.dim(`  Registered redirect URIs:`));
   console.log(chalk.dim(`    ${appUrl}/callback`));
+  if (spa) {
+    console.log("  Before dev or preview, place a trusted localhost certificate in .certs/localhost.pem");
+    console.log("  and its private key in .certs/localhost-key.pem. Never commit these files.");
+    return;
+  }
   console.log(chalk.dim(`    ${appUrl}/api/auth/callback`));
   console.log(chalk.dim(`    ${appUrl}/auth/callback`));
   console.log();
