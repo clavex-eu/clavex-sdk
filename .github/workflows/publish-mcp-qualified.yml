@@ -1,0 +1,38 @@
+name: Publish qualified MCP 2.0.0
+on:
+  push:
+    branches: ['release/mcp-2.0.0-qualified']
+permissions:
+  contents: read
+  id-token: write
+concurrency: publish-qualified-mcp-200
+jobs:
+  publish:
+    if: github.repository == 'clavex-eu/clavex-sdk' && github.actor == 'fcraviolatti' && github.ref == 'refs/heads/release/mcp-2.0.0-qualified' && github.run_attempt == 1 && github.workflow_sha == github.sha
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Publish qualified archive without rebuilding or promoting latest
+        shell: bash
+        run: |
+          set -euo pipefail
+          file=clavex-mcp-server-2.0.0.tgz
+          echo "d5b06145103284f427799d65af12fdda3e304ffced035e794c113b60d5f0cfd2  $file" | sha256sum -c -
+          tar xOf "$file" package/package.json | jq -e '.name=="@clavex/mcp-server" and .version=="2.0.0"'
+          t=$(mktemp -d)
+          curl -fsSLo "$t/node.tgz" https://nodejs.org/dist/v24.16.0/node-v24.16.0-linux-x64.tar.gz
+          echo "2faf6a387e9b62b888e21c54f01249fb27537ffecf1842f29f4c919d0a59a0ff  $t/node.tgz" | sha256sum -c -
+          tar -xzf "$t/node.tgz" -C "$t"
+          curl -fsSLo "$t/npm.tgz" https://registry.npmjs.org/npm/-/npm-12.2.3.tgz
+          test "$(openssl dgst -sha512 -binary "$t/npm.tgz" | openssl base64 -A)" = 'ovmNRRe76Jvcp1E6iOePQ6H9Zr4XMOrqgfaeGNhtRvP3XSl2Lo/a9C1N5/jRlLLrsqCem/omgGdZHpZ5a6yn1Q=='
+          tar -xzf "$t/npm.tgz" -C "$t"
+          unset NODE_AUTH_TOKEN NPM_TOKEN
+          export NPM_CONFIG_GLOBALCONFIG=/dev/null NPM_CONFIG_USERCONFIG="$t/npmrc" NPM_CONFIG_IGNORE_SCRIPTS=true NPM_CONFIG_PROVENANCE=false
+          echo 'registry=https://registry.npmjs.org/' > "$t/npmrc"
+          cli() { "$t/node-v24.16.0-linux-x64/bin/node" "$t/package/bin/npm-cli.js" "$@"; }
+          cli --version
+          curl -fsS https://registry.npmjs.org/@clavex%2fmcp-server | jq -e '."dist-tags".latest=="1.0.2" and ."dist-tags".candidate==null and .versions["2.0.0"]==null'
+          cli publish "./$file" --tag candidate --access public --ignore-scripts --provenance=false
