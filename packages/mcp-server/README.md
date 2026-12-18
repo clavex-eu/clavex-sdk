@@ -2,7 +2,23 @@
 
 MCP server for the [Clavex Identity Platform](https://clavex.eu), enabling Claude (and any MCP-compatible AI client) to manage organizations, users, OIDC clients, identity providers, and auth policies via natural language.
 
-## Tools (~30 total)
+## Runtime change proposed for 2.0
+
+This development candidate requires Node.js 22.12.0 or newer for the MCP
+process. Use a maintained patch of Node 22, 24 or 26. The Node and React SDKs
+keep their existing requirements. The major version signals that older MCP
+host runtimes must be upgraded.
+
+Check the Node executable used by the desktop client or service manager,
+including its PATH. Upgrade it before changing the MCP package. Install
+with engine checks enabled in a clean directory, keep the stdio transport
+and existing authorization settings, then reconnect and compare tools/list
+with the prior 70-tool inventory. Check a permitted read and a denied
+operation in a test tenant. No HTTP listener, schema or token change is
+required. Hosts unable to upgrade should defer adoption. Keep the prior
+lockfile and runtime for rollback, subject to the previous dependency risks.
+
+## Selected tools from the 70-tool contract
 
 | Domain | Tools |
 |--------|-------|
