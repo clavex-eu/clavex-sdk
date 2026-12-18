@@ -10,7 +10,9 @@
  *   5. Write .env.local with client credentials
  *   6. Print "npm install && npm run dev"
  */
-import { input, select, password } from "@inquirer/prompts";
+import input from "@inquirer/input";
+import password from "@inquirer/password";
+import select from "@inquirer/select";
 import chalk from "chalk";
 import ora from "ora";
 import { existsSync, mkdirSync, writeFileSync } from "fs";
