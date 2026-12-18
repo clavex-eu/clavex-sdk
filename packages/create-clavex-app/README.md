@@ -67,3 +67,10 @@ and keep secrets out of browser projects, including comments. Rotate any
 exposed credentials. Verify sign-in, callback, sign-out and your own routes
 in development and preview before adopting the new lock. If blocked,
 revert the branch and keep obsolete Vite servers stopped.
+
+## 0.2.1 maintenance
+
+This patch loads only the three prompts used by the CLI and removes the
+unused editor dependency. No change to existing projects is performed.
+Use the Vite option for a new SPA. The legacy Next.js templates are
+separate from the maintained examples and still require dependency review.

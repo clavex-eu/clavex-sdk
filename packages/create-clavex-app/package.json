@@ -1,6 +1,6 @@
 {
   "name": "create-clavex-app",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Scaffold a new app wired to Clavex identity in under 5 minutes",
   "keywords": [
     "clavex",
