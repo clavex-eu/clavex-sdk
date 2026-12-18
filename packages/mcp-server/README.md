@@ -2,9 +2,9 @@
 
 MCP server for the [Clavex Identity Platform](https://clavex.eu), enabling Claude (and any MCP-compatible AI client) to manage organizations, users, OIDC clients, identity providers, and auth policies via natural language.
 
-## Runtime change proposed for 2.0
+## Upgrade to MCP 2.0.0
 
-This development candidate requires Node.js 22.12.0 or newer for the MCP
+MCP 2.0.0 requires Node.js 22.12.0 or newer for the MCP
 process. Use a maintained patch of Node 22, 24 or 26. The Node and React SDKs
 keep their existing requirements. The major version signals that older MCP
 host runtimes must be upgraded.
@@ -34,12 +34,11 @@ lockfile and runtime for rollback, subject to the previous dependency risks.
 
 ## Setup
 
-### 1. Build
+### 1. Install in a dedicated project
 
 ```bash
-cd sdk/mcp
-npm install
-npm run build
+node --version
+npm install --save-exact --engine-strict @clavex/mcp-server@2.0.0
 ```
 
 ### 2. Configure Claude Desktop
@@ -51,7 +50,7 @@ Add to `~/Library/Application Support/Claude/claude_desktop_config.json` (macOS)
   "mcpServers": {
     "clavex": {
       "command": "node",
-      "args": ["/path/to/clavex/sdk/mcp/dist/index.js"],
+      "args": ["/path/to/project/node_modules/@clavex/mcp-server/dist/index.js"],
       "env": {
         "CLAVEX_BASE_URL": "https://auth.example.com",
         "CLAVEX_TOKEN": "your-admin-jwt-token"
@@ -68,7 +67,7 @@ Or use email + password auto-login:
   "mcpServers": {
     "clavex": {
       "command": "node",
-      "args": ["/path/to/clavex/sdk/mcp/dist/index.js"],
+      "args": ["/path/to/project/node_modules/@clavex/mcp-server/dist/index.js"],
       "env": {
         "CLAVEX_BASE_URL": "https://auth.example.com",
         "CLAVEX_EMAIL": "admin@example.com",
@@ -113,7 +112,7 @@ Simulate what would happen if a user from IP 1.2.3.4 (country: RU) tried to log 
 
 ```bash
 # Inspect available tools
-npx @modelcontextprotocol/inspector node dist/index.js
+npx @modelcontextprotocol/inspector node node_modules/@clavex/mcp-server/dist/index.js
 ```
 
 ## Security Notes

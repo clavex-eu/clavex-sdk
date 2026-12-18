@@ -35,7 +35,7 @@ permissions:
 jobs:
   publish:
     # This version is published from a prequalified archive. Never rebuild it from a tag.
-    if: github.event_name != 'workflow_dispatch' && github.ref_name != 'create-clavex-app@0.2.0' && github.ref_name != 'create-clavex-app@0.2.1'
+    if: github.event_name != 'workflow_dispatch' && github.ref_name != 'create-clavex-app@0.2.0' && github.ref_name != 'create-clavex-app@0.2.1' && github.ref_name != '@clavex/mcp-server@2.0.0'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
