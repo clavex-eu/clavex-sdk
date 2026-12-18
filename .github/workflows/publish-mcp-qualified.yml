@@ -1,4 +1,4 @@
-name: Publish qualified MCP 2.0.0
+name: Promote verified MCP 2.0.0
 on:
   push:
     branches: ['release/mcp-2.0.0-qualified']
@@ -15,7 +15,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
-      - name: Publish qualified archive without rebuilding or promoting latest
+      - name: Verify registry bytes and move only the approved tags
         shell: bash
         run: |
           set -euo pipefail
@@ -34,5 +34,9 @@ jobs:
           echo 'registry=https://registry.npmjs.org/' > "$t/npmrc"
           cli() { "$t/node-v24.16.0-linux-x64/bin/node" "$t/package/bin/npm-cli.js" "$@"; }
           cli --version
-          curl -fsS https://registry.npmjs.org/@clavex%2fmcp-server | jq -e '."dist-tags".latest=="1.0.2" and ."dist-tags".candidate==null and .versions["2.0.0"]==null'
-          cli publish "./$file" --tag candidate --access public --ignore-scripts --provenance=false
+
+          curl -fsSL https://registry.npmjs.org/@clavex/mcp-server/-/mcp-server-2.0.0.tgz -o "$t/public.tgz"
+          cmp "$file" "$t/public.tgz"
+          curl -fsS https://registry.npmjs.org/@clavex%2fmcp-server | jq -e '."dist-tags".latest=="1.0.2" and ."dist-tags".candidate=="2.0.0"'
+          cli dist-tag add @clavex/mcp-server@2.0.0 latest
+          cli dist-tag rm @clavex/mcp-server candidate
