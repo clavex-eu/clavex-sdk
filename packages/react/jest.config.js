@@ -4,7 +4,7 @@ const reactDOMRoot = path.dirname(require.resolve("react-dom/package.json"));
 module.exports = {
   preset: "ts-jest/presets/default-esm",
   extensionsToTreatAsEsm: [".ts", ".tsx"],
-  testEnvironment: "jsdom",
+  testEnvironment: "<rootDir>/test-dom.cjs",
   testEnvironmentOptions: {
     customExportConditions: ["node", "require", "default"],
   },

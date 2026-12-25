@@ -1,7 +1,7 @@
 /**
  * @clavex/react — unit tests
  */
-import { describe, it, expect, jest, beforeEach } from "@jest/globals";
+import { describe, it, expect, jest, beforeEach, afterEach } from "@jest/globals";
 import { renderHook, act } from "@testing-library/react";
 import { waitFor } from "@testing-library/dom";
 import React from "react";
@@ -226,6 +226,10 @@ describe("useAccessToken", () => {
 });
 
 describe("useSignIn — redirects browser", () => {
+  // jsdom 31 makes Location unforgeable. Observe the actual WebIDL assign
+  // dispatch inside this pinned test environment without replacing window.location.
+  const assignSpy = jest.fn();
+  afterEach(() => { jest.restoreAllMocks(); });
   beforeEach(() => {
     sessionStorage.clear();
 
@@ -238,12 +242,8 @@ describe("useSignIn — redirects browser", () => {
     };
     global.fetch = (() => Promise.resolve({ ok: true, json: () => Promise.resolve(mockDiscovery) })) as unknown as typeof fetch;
 
-    const assignSpy = jest.fn();
-    Object.defineProperty(window, "location", {
-      writable: true,
-      configurable: true,
-      value: { ...window.location, assign: assignSpy },
-    });
+    const location = Reflect.get(globalThis, "testLocation") as { assign(url: string): void };
+    jest.spyOn(location, "assign").mockImplementation(url => { assignSpy(url); });
   });
 
   it("signIn() calls window.location.assign with authorization URL", async () => {
@@ -253,7 +253,7 @@ describe("useSignIn — redirects browser", () => {
       await result.current.signIn();
     });
 
-    const assignSpy = window.location.assign as jest.Mock;
+
     expect(assignSpy).toHaveBeenCalledTimes(1);
     const assignedUrl = (assignSpy.mock.calls[0] as unknown[])[0] as string;
     expect(assignedUrl).toContain("https://id.example.com/acme/authorize");

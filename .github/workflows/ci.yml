@@ -15,9 +15,9 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: '24.24.0'
           cache: npm
-      - name: Select non-MCP workspaces for the existing runtime
+      - name: Select non-MCP workspaces for the build toolchain
         run: |
           workspaces=()
           for dir in packages/*; do
@@ -30,9 +30,34 @@ jobs:
       - run: npm run build --if-present $SDK_WORKSPACES
       - run: npm run lint --if-present $SDK_WORKSPACES
       - run: npm test --if-present $SDK_WORKSPACES
-        # The @clavex/react suite needs a dedicated ESM test setup; do not fail
-        # the whole pipeline on it until that is sorted.
-        continue-on-error: true
+      - name: Pack built libraries
+        run: |
+          mkdir archives
+          for package in react sdk ui nextauth-provider; do
+            (cd "packages/$package" && npm pack --ignore-scripts --pack-destination ../../archives)
+          done
+          cp consumer.mjs archives/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sdk-consumer
+          path: archives/
+          if-no-files-found: error
+  consumers:
+    needs: js
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node: ['18.x', '20.x', '22.x', '24.x', '26.x']
+    steps:
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: ${{ matrix.node }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: sdk-consumer
+      - run: npm install --ignore-scripts ./*.tgz react@18 react-dom@18 next-auth@4 next@14
+      - run: node consumer.mjs
 
   mcp:
     runs-on: ubuntu-latest
