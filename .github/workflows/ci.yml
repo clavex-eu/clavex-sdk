@@ -59,27 +59,49 @@ jobs:
       - run: npm install --ignore-scripts ./*.tgz react@18 react-dom@18 next-auth@4 next@14
       - run: node consumer.mjs
 
-  mcp:
+  mcp-build:
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        node: ['22.12.0', '22.x', '24.x', '26.x']
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
         with:
-          node-version: ${{ matrix.node }}
+          node-version: '24.24.0'
           cache: npm
       - run: npm ci --engine-strict --workspace=@clavex/mcp-server
       - run: npm run build --workspace=@clavex/mcp-server
       - run: npm run lint --workspace=@clavex/mcp-server
-      - name: Check packaged CLI
+      - name: Pack MCP CLI
         run: |
           chmod 755 packages/mcp-server/dist/index.js
           archive=$(npm pack --silent --ignore-scripts --workspace=@clavex/mcp-server)
+          test -s "$archive"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mcp-package
+          path: '*.tgz'
+          if-no-files-found: error
+
+  mcp:
+    needs: mcp-build
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node: ['22.12.0', '22.x', '24.x', '26.x']
+    steps:
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: ${{ matrix.node }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: mcp-package
+      - name: Check packaged CLI
+        run: |
+          set -- *.tgz
+          test "$#" -eq 1
+          archive="$1"
           npm install --prefix "$RUNNER_TEMP/consumer" --ignore-scripts --engine-strict "$PWD/$archive"
           test -x "$RUNNER_TEMP/consumer/node_modules/.bin/clavex-mcp-server"
 
