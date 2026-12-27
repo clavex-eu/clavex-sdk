@@ -169,7 +169,7 @@ export class GroupService {
 
   /** Add a member to a group. */
   addMember(orgID: string, groupID: string, userID: string): Promise<void> {
-    return this.c.put(this.c.orgPath(orgID, `/groups/${groupID}/members/${userID}`));
+    return this.c.post(this.c.orgPath(orgID, `/groups/${groupID}/members`), { user_id: userID });
   }
 
   /** Remove a member from a group. */
