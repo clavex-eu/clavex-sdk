@@ -8,7 +8,7 @@ it.each([204,409])("submits a single membership request (%d)", async status => {
   if (status === 204) await result;
   else await expect(result).rejects.toThrow();
   expect(fetch).toHaveBeenCalledTimes(1);
-  const [url, options] = fetch.mock.calls[0];
+  const [url, options] = fetch.mock.calls[0]!;
   expect(String(url)).toBe("https://lab.invalid/api/v1/organizations/o/groups/g/members");
   expect(options?.method).toBe("POST");
   expect(JSON.parse(String(options?.body))).toEqual({user_id:"u"});
