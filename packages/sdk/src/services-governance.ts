@@ -263,10 +263,27 @@ export class EntityReviewService {
 
 // ── Compliance & GDPR ──────────────────────────────────────────────────────────
 
+export interface ScoreHistoryReport {
+  org_id: string;
+  count: number;
+  points: Array<{score: number; computed_at: string; components?: Record<string, unknown>}>;
+}
 export class ComplianceService {
   constructor(private readonly c: HttpClient) {}
   score(orgID: string): Promise<Obj> {
     return this.c.get(this.c.orgPath(orgID, "/compliance/score"));
+  }
+  /** Reads the history envelope. The legacy scoreHistory method declares an array. */
+  async scoreHistoryReport(orgID: string): Promise<ScoreHistoryReport> {
+    const report = await this.c.get<ScoreHistoryReport>(this.c.orgPath(orgID, "/compliance/score/history"));
+    if (report?.org_id !== orgID || !Array.isArray(report.points) ||
+        report.count !== report.points.length || report.points.some(p =>
+          !Number.isInteger(p?.score) || typeof p.computed_at !== "string" ||
+          !Number.isFinite(Date.parse(p.computed_at)) ||
+          (p.components !== undefined && (!p.components || typeof p.components !== "object" || Array.isArray(p.components))))) {
+      throw new Error("Invalid score history report");
+    }
+    return report;
   }
   scoreHistory(orgID: string): Promise<Obj[]> {
     return this.c.get(this.c.orgPath(orgID, "/compliance/score/history"));
