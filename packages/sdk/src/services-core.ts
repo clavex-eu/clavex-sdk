@@ -1,3 +1,21 @@
+import type { Page } from "./types.js";
+type DirectoryOptions = { cursor?: string; limit?: number };
+async function directoryPage<T extends { id: string }>(c: HttpClient, path: string, opts: DirectoryOptions, q?: string): Promise<Page<T>> {
+  const params = new URLSearchParams();
+  if (opts.cursor) params.set("after", opts.cursor);
+  if (opts.limit !== undefined) {
+    if (!Number.isSafeInteger(opts.limit) || opts.limit < 0) throw new RangeError("Invalid page limit");
+    if (opts.limit) params.set("limit", String(opts.limit));
+  }
+  if (q) params.set("q", q);
+  const page = await c.get<Page<T>>(path + (params.size ? "?" + params.toString() : ""));
+  if (!Array.isArray(page?.items) || typeof page.has_more !== "boolean" ||
+      (page.has_more && (typeof page.next_cursor !== "string" || !page.next_cursor.trim() || page.next_cursor === opts.cursor)) ||
+      page.items.some(item => !item || typeof item.id !== "string" || !item.id.trim())) {
+    throw new Error("Invalid directory page");
+  }
+  return page;
+}
 import { HttpClient } from "./client.js";
 import {
   Organization,
@@ -77,6 +95,11 @@ export class UserService {
     return this.c.post(this.c.orgPath(orgID, "/users"), p);
   }
 
+  listPage(orgID: string, options: DirectoryOptions & { q?: string } = {}): Promise<Page<User>> {
+    return directoryPage(this.c, this.c.orgPath(orgID, "/users"), options, options.q);
+  }
+
+  /** @deprecated Use listPage. Legacy arrays cannot represent the server page envelope. */
   list(orgID: string): Promise<User[]> {
     return this.c.get(this.c.orgPath(orgID, "/users"));
   }
@@ -159,6 +182,15 @@ export class GroupService {
     return this.c.post(this.c.orgPath(orgID, "/groups"), p);
   }
 
+  listPage(orgID: string, options: DirectoryOptions = {}): Promise<Page<Group>> {
+    return directoryPage(this.c, this.c.orgPath(orgID, "/groups"), options);
+  }
+
+  get(orgID: string, groupID: string): Promise<Group> {
+    return this.c.get(this.c.orgPath(orgID, "/groups/" + encodeURIComponent(groupID)));
+  }
+
+  /** @deprecated Use listPage. Legacy arrays cannot represent the server page envelope. */
   list(orgID: string): Promise<Group[]> {
     return this.c.get(this.c.orgPath(orgID, "/groups"));
   }
