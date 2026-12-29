@@ -231,3 +231,13 @@ export const clavexCallbacks = {
 //
 // It is intentionally NOT part of this module's emitted types so it does not
 // force the augmentation on consumers who don't import it.
+
+/** Explicit adapter for NextAuth v4. Keep the v5 OIDC configuration unchanged. */
+export function ClavexProviderV4(config: ClavexProviderConfig) {
+  const oidc = ClavexProvider(config);
+  return {
+    ...oidc,
+    type: "oauth" as const,
+    idToken: true as const,
+  };
+}
