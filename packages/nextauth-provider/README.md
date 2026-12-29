@@ -28,7 +28,16 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
     }),
   ],
   callbacks: {
-    ...clavexCallbacks,  // persists org_id, roles, groups, acr into session
+    jwt({ token, user, account }) {
+      return clavexCallbacks.jwt({
+        token,
+        user: user && { ...user },
+        account: account && { ...account },
+      });
+    },
+    session({ session, token }) {
+      return { ...session, ...clavexCallbacks.session({ session: { ...session }, token }) };
+    },
   },
 });
 ```
@@ -49,21 +58,32 @@ export { auth as middleware } from "@/auth";
 **`pages/api/auth/[...nextauth].ts`**
 ```ts
 import NextAuth from "next-auth";
-import { ClavexProvider, clavexCallbacks } from "@clavex/nextauth-provider";
+import { ClavexProviderV4, clavexCallbacks } from "@clavex/nextauth-provider";
 
 export default NextAuth({
   providers: [
-    ClavexProvider({
+    ClavexProviderV4({
       issuer: "https://id.example.com/my-org",
       clientId: process.env.CLAVEX_CLIENT_ID!,
       clientSecret: process.env.CLAVEX_CLIENT_SECRET!,
     }),
   ],
   callbacks: {
-    ...clavexCallbacks,
+    jwt({ token, user, account }) {
+      return clavexCallbacks.jwt({
+        token,
+        user: user && { ...user },
+        account: account && { ...account },
+      });
+    },
+    session({ session, token }) {
+      return { ...session, ...clavexCallbacks.session({ session: { ...session }, token }) };
+    },
   },
 });
 ```
+
+Use ClavexProviderV4 explicitly with NextAuth 4.24.15. Keep ClavexProvider for Auth.js v5. Both use discovery, state, nonce and PKCE. The issuer must expose its OIDC metadata and matching endpoints.
 
 ## Options
 
