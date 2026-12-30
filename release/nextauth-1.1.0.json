@@ -3,8 +3,8 @@
     "name": "@clavex/nextauth-provider",
     "version": "1.1.0",
     "filename": "clavex-nextauth-provider-1.1.0.tgz",
-    "sha256": "b367e39f6eb2ee386d1bfbdea3b12a1312f14695752d52fbf402268f3e4e918a",
-    "integrity": "sha512-ItQwvlIh9MzT676lhW42ENAtjbbnkZjqL26zeyoKK2k8xHeTZIbcs4qAsF3OUxThP4+6/YKkCmzSITtNz47NgQ==",
+    "sha256": "f74f3401ae37ed010910a97acec3e97a6e1d116adebcd191cf9819370a8ad780",
+    "integrity": "sha512-VXw1kFvBk9tbAvep+wVWPWE76WqoSDUTnb/lGkzfjSnVFpW7lKtnvUFF/BU1GDHz0TbId4yonRbMA2+69IkUbg==",
     "source": "32d21184c6546dc6da94af2584b531fe54d023fe"
   }
 }

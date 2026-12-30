@@ -81,6 +81,9 @@ jobs:
         shell: bash
         run: |
           mkdir -p "$RUNNER_TEMP/clavex-ga-pack"
+          if [[ "$GITHUB_REF_NAME" == '@clavex/nextauth-provider@1.1.0' ]]; then
+            (cd packages/nextauth-provider && chmod 0644 LICENSE README.md package.json types.d.ts src/index.ts src/__tests__/provider.test.ts dist/index.{js,mjs,d.ts,d.mts})
+          fi
           npm pack --workspace "${GITHUB_REF_NAME%@*}" --pack-destination "$RUNNER_TEMP/clavex-ga-pack" --json > "$RUNNER_TEMP/clavex-ga-pack/pack.json"
           node --input-type=module <<'JS'
           import fs from 'node:fs';
