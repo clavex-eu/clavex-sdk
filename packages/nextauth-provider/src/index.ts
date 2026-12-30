@@ -160,7 +160,7 @@ export function ClavexProvider(config: ClavexProviderConfig) {
       };
     },
 
-    checks: ["pkce", "state", "nonce"] satisfies ("pkce" | "state" | "nonce")[],
+    checks: ["pkce", "state", "nonce"] satisfies ["pkce", "state", "nonce"],
   };
 }
 
