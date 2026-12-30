@@ -1,6 +1,6 @@
 {
   "name": "@clavex/nextauth-provider",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Auth.js / NextAuth.js provider for Clavex Identity Platform",
   "main": "./dist/index.js",
   "module": "./dist/index.mjs",
